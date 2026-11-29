@@ -182,6 +182,47 @@ MODELES_AFFICHES.push({
   ],
 })
 
+// « Tout événement », version date : le même fond que « Tout événement »
+// (copie du fichier, pour que modelePourImage le reconnaisse), mais la
+// prochaine date de la séance au lieu du rythme : l'affiche annonce la date
+// qui vient, pas un « Chaque mardi ». Jamais proposé d'office.
+MODELES_AFFICHES.push({
+  id: 'evenement-date',
+  libelle: 'Tout événement (titre, prochaine date et heure)',
+  motsCles: [],
+  fond: '/affiches/modeles/evenement-date.jpg',
+  largeur: 1600,
+  hauteur: 900,
+  zones: [
+    { ...MODELES_AFFICHES.find(m => m.id === 'evenement').zones[0] },
+    {
+      cle: 'date',
+      libelle: 'Date',
+      valeur: ({ dates }) => datesEnToutesLettres(dates),
+      x: 94,
+      haut: 700,
+      largeurMax: 1000,
+      famille: 'DM Sans Affiche',
+      graisse: '700',
+      taille: 62,
+      couleur: '#104770',
+    },
+    {
+      cle: 'heure',
+      libelle: 'Heure',
+      valeur: ({ heure }) => heureAffiche(heure),
+      x: 98,
+      haut: 780,
+      largeurMax: 700,
+      famille: 'Lexend Affiche',
+      graisse: '800',
+      taille: 91,
+      espacement: -0.04,
+      couleur: '#104770',
+    },
+  ],
+})
+
 // Soirée Cieux Ouverts, version « rythme » : le même fond, mais au lieu de la
 // date d'une séance, le rythme de la fiche (« Chaque dernier vendredi du
 // mois ») — pour l'affiche générique qui ne change pas d'un mois à l'autre.
