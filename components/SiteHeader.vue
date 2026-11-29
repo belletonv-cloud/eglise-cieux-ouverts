@@ -1,12 +1,14 @@
 <template>
     <header
         class="site-header"
-        :class="{ scrolled: isScrolled, 'menu-open': menuOpen }"
+        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending }"
         :style="headerStyle"
     >
         <div class="header-inner">
-            <NuxtLink to="/" class="brand" aria-label="Accueil — Cieux Ouverts">
-                <img src="/logo-nav.png" alt="Cieux Ouverts" class="logo" />
+            <NuxtLink to="/" class="brand" aria-label="Accueil — Cieux Ouverts" @click="onLogoClick">
+                <!-- Dimensions réelles du fichier : la place du logo est réservée avant son
+                     arrivée, sinon tout le menu glissait de 110 px vers la droite. -->
+                <img src="/logo-nav.png" alt="Cieux Ouverts" class="logo" width="240" height="113" fetchpriority="high" />
             </NuxtLink>
 
             <nav class="nav-desktop" aria-label="Navigation principale">
@@ -18,18 +20,21 @@
                     <NuxtLink
                         v-if="!isMounted || !adminMode"
                         :to="item.to"
+                        :data-label="item.label"
                         active-class="active"
+                        v-on="intentionNavigation(item.to)"
                         :class="{
                             'nav-admin-link': isMounted && adminMode,
                             dimmed: isMounted && adminMode && !item.visible,
                         }"
-                        @click="!adminMode && closeMenu"
+                        @click="!adminMode && closeMenu()"
                         >{{ item.label }}</NuxtLink
                     >
                     <a
                         v-else
                         href="#"
                         class="nav-admin-link"
+                        :data-label="item.label"
                         :class="{ dimmed: !item.visible }"
                         @click.prevent="onNavClick($event, item)"
                         >{{ item.label }}</a
@@ -41,7 +46,9 @@
                                 v-for="sub in item.children"
                                 :key="sub.id"
                                 :to="sub.to"
+                                :data-label="sub.label"
                                 class="sub-link"
+                                v-on="intentionNavigation(sub.to)"
                                 @click="closeMenu"
                                 >{{ sub.label }}</NuxtLink
                             >
@@ -52,13 +59,14 @@
                                 :key="sub.id"
                                 href="#"
                                 class="sub-link nav-admin-link"
+                                :data-label="sub.label"
                                 @click.prevent="onNavClick($event, sub)"
                                 >{{ sub.label }}</a
                             >
                         </template>
                     </template>
                 </template>
-                <NuxtLink to="/membre" class="nav-membre-link" active-class="active">
+                <NuxtLink v-if="espaceMembre" to="/membre" class="nav-membre-link" active-class="active">
                     {{ membreLinkLabel }}
                 </NuxtLink>
                 <div class="nav-desktop-socials">
@@ -66,23 +74,39 @@
                 </div>
             </nav>
 
+            <!-- Téléphone uniquement : réseaux sociaux dans la barre, à gauche du ☰ -->
+            <div class="header-mobile-socials">
+                <SocialLinks :links="socialLinks" :size="22" />
+            </div>
+
             <button
+                ref="burgerEl"
                 @click="toggleMenu"
                 class="burger"
-                aria-label="Menu"
+                :aria-label="menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'"
                 aria-controls="mobile-navigation"
                 :aria-expanded="menuOpen ? 'true' : 'false'"
             >
                 <span></span><span></span><span></span>
             </button>
+            <!-- Sans JavaScript (no-js.css) : le bouton ci-dessus ne fait rien. Ces
+                 liens ouvrent / ferment le menu par :target, en CSS seul. -->
+            <a href="#mobile-navigation" class="burger-sans-js burger-ouvrir nojs-only" aria-label="Ouvrir le menu">
+                <span></span><span></span><span></span>
+            </a>
+            <a href="#" class="burger-sans-js burger-fermer nojs-only" aria-label="Fermer le menu">
+                <span></span><span></span><span></span>
+            </a>
         </div>
 
-        <nav id="mobile-navigation" class="nav-mobile" aria-label="Navigation mobile" :style="menuBgStyle">
+        <nav id="mobile-navigation" ref="mobileNavEl" class="nav-mobile" aria-label="Navigation mobile" :style="menuBgStyle">
             <div class="nav-links">
                 <template v-for="item in navItems" :key="item.id">
                     <NuxtLink
                         v-if="!isMounted || (!adminMode && item.visible !== false)"
                         :to="item.to"
+                        v-on="intentionNavigation(item.to)"
+                        @click="closeMenu"
                         >{{ item.label }}</NuxtLink
                     >
                     <a
@@ -98,6 +122,8 @@
                             v-if="!adminMode && sub.visible !== false"
                             :to="sub.to"
                             class="sub-link"
+                            v-on="intentionNavigation(sub.to)"
+                            @click="closeMenu"
                             >— {{ sub.label }}</NuxtLink
                         >
                         <a
@@ -109,7 +135,7 @@
                         >
                     </template>
                 </template>
-                <NuxtLink to="/membre" class="nav-membre-link">{{ membreLinkLabel }}</NuxtLink>
+                <NuxtLink v-if="espaceMembre" to="/membre" class="nav-membre-link" @click="closeMenu">{{ membreLinkLabel }}</NuxtLink>
             </div>
             <div class="nav-mobile-socials">
                 <SocialLinks :links="socialLinks" :size="26" />
@@ -122,6 +148,31 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, inject } from "vue";
 import MenuEditor from "~/components/editor/MenuEditor.vue";
+import { prechargerPage } from "~/utils/pageApiCache.js";
+
+// Le contenu de la page visée part dès que l'intention se dessine (survol,
+// focus clavier, doigt posé) : au clic, il est en général déjà arrivé et la
+// page change sans attendre l'API. Voir utils/pageApiCache.js.
+function intentionNavigation(to) {
+    const precharger = () => prechargerPage(to);
+    return { mouseenter: precharger, focus: precharger, touchstart: precharger };
+}
+
+// Une fois la page affichée, le navigateur lit en différé le contenu de toutes
+// les pages du menu : le tout premier clic vers chacune est alors instantané
+// (le survol ne suffit pas au toucher ni quand le clic suit de près). Jamais
+// en admin, qui lit toujours la version à jour.
+let preloadTimer = null;
+function prechargeMenu() {
+    if (adminMode.value) return;
+    const lancer = () => {
+        for (const item of navItems.value) {
+            prechargerPage(item.to);
+            for (const sub of item.children || []) prechargerPage(sub.to);
+        }
+    };
+    preloadTimer = window.setTimeout(lancer, 1500);
+}
 
 const menuOpen = ref(false);
 const isScrolled = ref(false);
@@ -134,8 +185,42 @@ const membreLinkLabel = computed(() =>
     memberLoggedIn.value && memberFirstName.value ? `👤 ${memberFirstName.value}` : "Espace membre",
 );
 
+const burgerEl = ref(null);
+const mobileNavEl = ref(null);
+
+// Éléments atteignables au clavier tant que le menu mobile est ouvert : le
+// bouton de fermeture + le contenu du menu. Le reste de la page est derrière.
+function focusablesDuMenu() {
+    const liste = [burgerEl.value, ...(mobileNavEl.value?.querySelectorAll("a[href], button:not([disabled])") || [])];
+    return liste.filter(Boolean);
+}
+
 function handleEscape(e) {
-    if (e.key === "Escape") closeMenu();
+    if (!menuOpen.value) return;
+    if (e.key === "Escape") {
+        closeMenu();
+        // Le focus était dans le menu qui disparaît : on le rend au bouton.
+        burgerEl.value?.focus();
+        return;
+    }
+    if (e.key === "Tab") {
+        // Piège de focus : Tab / Maj+Tab bouclent dans le menu.
+        const el = focusablesDuMenu();
+        if (!el.length) return;
+        const premier = el[0];
+        const dernier = el[el.length - 1];
+        const actif = document.activeElement;
+        if (e.shiftKey && actif === premier) {
+            e.preventDefault();
+            dernier.focus();
+        } else if (!e.shiftKey && actif === dernier) {
+            e.preventDefault();
+            premier.focus();
+        } else if (!el.includes(actif)) {
+            e.preventDefault();
+            premier.focus();
+        }
+    }
 }
 
 function handleDesktopMediaChange(e) {
@@ -149,14 +234,30 @@ const headerStyle = computed(() => ({
     // keep SSR output stable: only apply admin offset after client mount
     top: isMounted.value && adminMode.value ? "48px" : "0px",
 }));
-const { hasEvenements, erreur: evenementsErreur } = useChurchEvents();
-const { socialLinks, loadSiteSettings } = useSiteSettings();
+const { hasEvenements, erreur: evenementsErreur, loading: evenementsEnCours } = useChurchEvents();
+// espaceMembre : réglage ⚙️ Config, faux par défaut (lien masqué).
+const { socialLinks, espaceMembre, hideEventsPageIfEmpty, loadSiteSettings } = useSiteSettings();
 // `erreur` inclus volontairement : si le Worker événements ne répond pas, la
 // liste est vide sans que cela veuille dire « aucun événement ». Sans ça, une
 // panne de l'amont retirait le lien Événements de la navigation de TOUTES les
 // pages. En cas de doute on garde le lien : la page saura expliquer.
+// Le lien n'est masqué que si l'admin l'a demandé (⚙️ Config « Masquer la
+// page Événements si aucun événement ») — même règle que pages/event-list.vue.
+// Sans ce réglage, la page reste utile sans événement (Parcours Alpha,
+// formulaire d'inscription) : la masquer d'office coupait l'accès aux
+// inscriptions, et le lien manquait au rendu serveur (événements chargés au client).
+// `evenementsEnCours` : le serveur rend le lien (les événements ne sont lus
+// qu'au navigateur). Le retirer pendant leur chargement puis le remettre
+// faisait sursauter tout le menu ordinateur à chaque page. On ne le retire
+// qu'une fois l'agenda réellement lu et vide.
 const showBilletterie = computed(
-    () => adminMode.value || isAdminRoute.value || hasEvenements.value || evenementsErreur.value,
+    () =>
+        adminMode.value ||
+        isAdminRoute.value ||
+        !hideEventsPageIfEmpty.value ||
+        evenementsEnCours.value ||
+        hasEvenements.value ||
+        evenementsErreur.value,
 );
 
 // Menu editor integration — intercept clicks in admin mode
@@ -167,12 +268,43 @@ const {
     getVisibleItems,
     getMenuItems,
     menuBgImage,
+    menuLoaded,
 } = useMenuEditor();
+// Le menu enregistré n'était lu qu'après le chargement de la page : le rendu
+// serveur (et donc le premier affichage, sur mobile surtout) montrait les
+// libellés d'origine (« Événements ») au lieu des libellés renommés. On le lit
+// aussi côté serveur ; une fois le menu chargé côté client (ou modifié dans
+// l'éditeur), c'est lui qui fait foi.
+// Un seul nouvel essai côté serveur : sur un isolat froid, la première lecture
+// de Firestore échoue parfois, et c'est alors le menu d'origine qui s'affichait.
+const { data: menuServeur } = useAsyncData("menu-navigation", () =>
+    $fetch("/api/menu", { retry: 1, retryDelay: 200 }).catch(() => null),
+);
+const itemsServeur = computed(() => {
+    const items = menuServeur.value?.menuItems;
+    return Array.isArray(items) && items.length
+        ? items.filter((i) => i.to !== "/accueil")
+        : null;
+});
+// Ni menu lu côté serveur, ni menu chargé côté client : seuls les libellés
+// d'origine sont disponibles. Les afficher le temps que le vrai menu arrive
+// montrait d'abord les anciens noms (« Messages ») puis les noms renommés. On
+// garde la place mais on masque les liens jusqu'à ce que le vrai menu soit là.
+const menuPending = computed(
+    () => !adminMode.value && !menuLoaded.value && !itemsServeur.value,
+);
 // La page Événements est masquée de la nav publique quand aucun événement
 // n'est à venir — évite un lien mort vers une page vide. Toujours visible
 // en mode admin pour permettre la gestion du contenu.
 const navItems = computed(() => {
-    const items = adminMode.value ? getMenuItems() : getVisibleItems();
+    const items =
+        !menuLoaded.value && itemsServeur.value
+            ? adminMode.value
+                ? itemsServeur.value
+                : itemsServeur.value.filter((i) => i.visible)
+            : adminMode.value
+              ? getMenuItems()
+              : getVisibleItems();
     if (showBilletterie.value) return items;
     return items.filter((item) => item.to !== "/event-list");
 });
@@ -205,7 +337,27 @@ function toggleMenu() {
     } else {
         menuOpen.value = !menuOpen.value;
         lockBodyScroll(menuOpen.value);
+        if (menuOpen.value) {
+            // Le focus passe dans le menu (1er lien) ; Échap / burger le rend.
+            nextTick(() => mobileNavEl.value?.querySelector("a[href]")?.focus());
+        }
     }
+}
+
+// Déjà sur l'accueil, NuxtLink vers la même route ne fait rien : on remonte en
+// haut de page à la place (ce qui rejoue aussi l'animation « Bienvenue », pilotée
+// par le défilement). Ailleurs, la navigation normale reprend la main.
+// Le menu mobile fige le body et restaure la position à sa fermeture : on attend
+// cette fermeture avant de remonter, sinon elle annulerait le défilement.
+async function onLogoClick(e) {
+    if (route.path !== "/") {
+        closeMenu();
+        return;
+    }
+    e.preventDefault();
+    await closeMenu();
+    const reduit = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduit ? "auto" : "smooth" });
 }
 
 async function closeMenu() {
@@ -253,9 +405,11 @@ onMounted(() => {
     mobileMq.value = window.matchMedia("(min-width: 769px)");
     mobileMq.value.addEventListener("change", handleDesktopMediaChange);
     loadSiteSettings();
+    prechargeMenu();
 });
 
 onUnmounted(() => {
+    window.clearTimeout(preloadTimer);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("keydown", handleEscape);
     mobileMq.value?.removeEventListener("change", handleDesktopMediaChange);
@@ -264,6 +418,13 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.site-header.menu-pending .nav-desktop,
+.site-header.menu-pending .nav-mobile {
+    visibility: hidden;
+}
+/* Sans JavaScript : voir assets/css/no-js.css (un `:global(html.no-js) .x`
+   ici compilerait en `html.no-js` seul). */
+
 .site-header {
     position: fixed;
     top: 0;
@@ -323,6 +484,26 @@ onUnmounted(() => {
     font-family: Helvetica, Arial, sans-serif;
 }
 
+/* Le lien de la page courante passe en gras : sans réserve, il s'élargissait
+   et tous les liens suivants glissaient à l'arrivée sur la page (16 px pour
+   « Événement sur inscription »). Chaque lien prend d'office la largeur de son
+   libellé en gras (copie invisible, hauteur nulle), et la bordure de la page
+   courante est déjà là, transparente, pour ne rien décaler verticalement. */
+.nav-desktop a[data-label] {
+    display: inline-grid;
+    justify-items: center;
+    border-bottom: 2px solid transparent;
+}
+.nav-desktop a[data-label]::after {
+    content: attr(data-label);
+    font-weight: 600;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+}
+
 .nav-desktop a:hover,
 .nav-admin-link:hover {
     text-decoration: underline;
@@ -331,9 +512,9 @@ onUnmounted(() => {
 
 .nav-desktop a.active:not(.nav-membre-link),
 .nav-admin-link.active {
-    color: #ef4b54;
+    color: #c8323c;
     text-decoration: none;
-    border-bottom: 2px solid #ef4b54;
+    border-bottom: 2px solid #c8323c;
     font-weight: 600;
 }
 .nav-admin-link.dimmed {
@@ -377,7 +558,11 @@ onUnmounted(() => {
 }
 
 .nav-desktop-socials a:hover {
-    color: #ef4b54;
+    color: #c8323c;
+}
+
+.header-mobile-socials {
+    display: none;
 }
 
 .burger {
@@ -387,9 +572,9 @@ onUnmounted(() => {
     background: none;
     border: none;
     cursor: pointer;
-    padding: 6px;
+    padding: 14px 10px;
     position: absolute;
-    right: 18px;
+    right: 14px;
     top: 50%;
     transform: translateY(-50%);
 }
@@ -494,6 +679,23 @@ onUnmounted(() => {
     .burger {
         display: flex;
     }
+    .header-mobile-socials {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        position: absolute;
+        right: 58px;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+    .header-mobile-socials :deep(a) {
+        display: flex;
+        padding: 6px;
+        color: #064886;
+    }
+    .site-header.menu-open .header-mobile-socials {
+        display: none;
+    }
 
     .site-header {
         backdrop-filter: none;
@@ -539,8 +741,8 @@ onUnmounted(() => {
     .nav-mobile::before {
         background: linear-gradient(
             180deg,
-            rgba(0, 0, 0, 0.35),
-            rgba(0, 0, 0, 0.6)
+            rgba(6, 72, 134, 0.9),
+            rgba(6, 40, 80, 0.94)
         );
     }
 
@@ -589,7 +791,7 @@ onUnmounted(() => {
         flex-shrink: 0;
         align-self: stretch;
     }
-    .nav-mobile-socials a {
+    .nav-mobile-socials :deep(a) {
         color: #064886;
         padding: 0;
         font-size: 0;
@@ -602,7 +804,7 @@ onUnmounted(() => {
         align-items: center;
         justify-content: center;
     }
-    .nav-mobile-socials a:hover {
+    .nav-mobile-socials :deep(a:hover) {
         background: rgba(255, 255, 255, 1);
         text-decoration: none;
     }

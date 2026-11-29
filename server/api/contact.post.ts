@@ -1,7 +1,7 @@
 import { getFirestoreConfig, getAccessToken, getFirestoreDoc, setFirestoreDoc, parseFirestoreDoc } from '../utils/firebase'
-import { getEmailQuotaLimit } from '../utils/email-quota'
 import { sendEmail, escapeHtml, nettoyerSujet } from '../utils/send-email'
 import { fetchWithTimeout } from '../utils/http'
+import { placesAlpha } from '../utils/alpha-places'
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 // Note: in-memory rate limiting is best-effort on serverless (Cloudflare Pages).
@@ -49,8 +49,61 @@ function assertString(value: unknown, max: number) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
 
+// ─── Envoi sans JavaScript ───
+// Les formulaires (BlockContact, BlockInscriptionAlpha) portent
+// `action="/api/contact" method="post"` : sans JS, le navigateur les poste lui-
+// même en `application/x-www-form-urlencoded`. Le traitement est le même ; seule
+// la réponse change : une redirection 303 vers la page d'origine, avec un code
+// que la page affiche (composables/useEnvoiSansJs.js) au lieu d'un JSON brut.
+const FORMULAIRES_SANS_JS: Record<string, string> = { contact: 'formulaire-contact', alpha: 'inscription-alpha' }
+// Un humain ne remplit pas un formulaire en moins de 3 s : en dessous, ou sans
+// heure d'ouverture valide, c'est un robot. Même idée que le délai côté JS.
+const DELAI_MINIMUM_SANS_JS = 3000
+
+function estEnvoiSansJs(event) {
+  return (getRequestHeader(event, 'content-type') || '').includes('application/x-www-form-urlencoded')
+}
+
+// Chemin interne uniquement (`/…`, jamais `//hote` ni `/\hote`) : sinon la
+// redirection deviendrait un rebond vers n'importe quel site.
+function cheminRetour(valeur: unknown) {
+  const chemin = typeof valeur === 'string' ? valeur.trim() : ''
+  if (!/^\/(?![\/\\])/.test(chemin) || /[\s\\]/.test(chemin)) return '/contact'
+  return chemin.split(/[?#]/)[0].slice(0, 200) || '/'
+}
+
+function codeErreur(err: any) {
+  return err?.data?.code || (err?.statusCode === 429 ? 'limite' : 'serveur')
+}
+
+function refus(statusCode: number, message: string, code: string) {
+  return createError({ statusCode, message, data: { code } })
+}
+
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
+  if (!estEnvoiSansJs(event)) return enregistrer(event, body)
+
+  const formulaire = Object.hasOwn(FORMULAIRES_SANS_JS, body?.formulaire) ? body.formulaire : 'contact'
+  const ouvert = Number(body?.ouvert)
+  const ecoule = Date.now() - ouvert
+  let code = 'ok'
+  // Robot (champ piège rempli, envoi instantané, heure absente ou inventée) :
+  // on fait comme si tout allait bien, sans rien enregistrer ni lui apprendre
+  // ce qui l'a trahi.
+  const robot = Boolean(assertString(body?.website, 200)) || !Number.isFinite(ouvert) || ecoule < DELAI_MINIMUM_SANS_JS || ecoule > 7 * 24 * 3600 * 1000
+  if (!robot) {
+    try {
+      await enregistrer(event, body)
+    } catch (err) {
+      code = codeErreur(err)
+    }
+  }
+  const query = new URLSearchParams({ envoi: code, formulaire })
+  return sendRedirect(event, `${cheminRetour(body?.retour)}?${query}#${FORMULAIRES_SANS_JS[formulaire]}`, 303)
+})
+
+async function enregistrer(event, body) {
   const isTest = process.env.NODE_ENV === 'test' || process.env.PW_TEST === '1' || process.env.TEST_ENV === '1'
 
   // Rate limiting check (désactivé en test : évite une pollution du compteur
@@ -59,10 +112,7 @@ export default defineEventHandler(async (event) => {
     const rateLimitKey = getRateLimitKey(event)
     const rateCheck = checkRateLimit(rateLimitKey)
     if (!rateCheck.allowed) {
-      throw createError({
-        statusCode: 429,
-        message: `Trop de requêtes. Réessayez dans ${rateCheck.resetIn} secondes.`
-      })
+      throw refus(429, `Trop de requêtes. Réessayez dans ${rateCheck.resetIn} secondes.`, 'limite')
     }
   }
 
@@ -82,18 +132,35 @@ export default defineEventHandler(async (event) => {
   const website = assertString(body?.website, 200)
   const source = assertString(body?.source, 200) || '/contact'
   const newsletter = Boolean(body?.newsletter)
+  // Inscription au Parcours Alpha : mêmes destinataires et même liste admin
+  // (📬 Messages) que le formulaire de contact, avec ces champs en plus.
+  const parcours = assertString(body?.parcours, 120)
+  const telephone = assertString(body?.telephone, 40)
+  const adresse = assertString(body?.adresse, 300)
+  const estInscription = Boolean(parcours)
   
-  if (!prenom || !nom || !email || !message) {
-    throw createError({ statusCode: 400, message: 'Champs obligatoires manquants.' })
+  if (!prenom || !nom || !email || (!message && !estInscription)) {
+    throw refus(400, 'Champs obligatoires manquants.', 'champs')
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw createError({ statusCode: 400, message: 'Email invalide.' })
+    throw refus(400, 'Email invalide.', 'email')
   }
-  if (message.length < 10) {
-    throw createError({ statusCode: 400, message: 'Message trop court.' })
+  if (estInscription && telephone.replace(/\D/g, '').length < 6) {
+    throw refus(400, 'Merci d\'indiquer un numéro de téléphone.', 'telephone')
+  }
+  if (!estInscription && message.length < 10) {
+    throw refus(400, 'Message trop court.', 'court')
   }
   if (website) {
-    throw createError({ statusCode: 400, message: 'Envoi bloqué.' })
+    throw refus(400, 'Envoi bloqué.', 'bloque')
+  }
+
+  if (estInscription) {
+    // Parcours complet : refusé côté serveur, le formulaire ne fait que l'afficher.
+    const places = await placesAlpha(event, parcours).catch(() => null)
+    if (places && places.remaining === 0) {
+      throw refus(409, 'Désolé, ce parcours est complet.', 'complet')
+    }
   }
 
   if (isTest) {
@@ -101,6 +168,7 @@ export default defineEventHandler(async (event) => {
     const id = crypto.randomUUID()
     setContact(id, {
       id, prenom, nom, ville, email, message, newsletter, source,
+      ...(estInscription ? { parcours, telephone, adresse } : {}),
       status: 'new',
       createdAt: new Date().toISOString(),
     })
@@ -132,6 +200,11 @@ export default defineEventHandler(async (event) => {
           message: { stringValue: message },
           newsletter: { booleanValue: newsletter },
           source: { stringValue: source },
+          ...(estInscription ? {
+            parcours: { stringValue: parcours },
+            telephone: { stringValue: telephone },
+            adresse: { stringValue: adresse },
+          } : {}),
           status: { stringValue: 'new' },
           ip: { stringValue: getRequestIP(event) || '' },
           userAgent: { stringValue: getRequestHeader(event, 'user-agent') || '' },
@@ -179,21 +252,22 @@ export default defineEventHandler(async (event) => {
       // Le `<br>` des sauts de ligne est posé APRÈS l'échappement, sinon il
       // ressortirait lui aussi en `&lt;br&gt;`.
       const emailHtml = `
-        <h2>Nouveau contact reçu</h2>
+        <h2>${estInscription ? 'Nouvelle inscription au Parcours Alpha' : 'Nouveau contact reçu'}</h2>
         <p><strong>Nom :</strong> ${escapeHtml(`${prenom} ${nom}`)}</p>
         <p><strong>Email :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p>
+        ${estInscription ? `<p><strong>Parcours :</strong> ${escapeHtml(parcours)}</p><p><strong>Téléphone :</strong> ${escapeHtml(telephone)}</p>${adresse ? `<p><strong>Adresse :</strong> ${escapeHtml(adresse)}</p>` : ''}` : ''}
         ${ville ? `<p><strong>Ville :</strong> ${escapeHtml(ville)}</p>` : ''}
-        <p><strong>Message :</strong></p>
+        ${message ? `<p><strong>Message :</strong></p>
         <div style="background:#f5f5f5;padding:15px;border-radius:8px;margin:10px 0">
           ${escapeHtml(message).replace(/\n/g, '<br>')}
-        </div>
+        </div>` : ''}
         <p><small>Reçu le ${new Date().toLocaleString('fr-FR')}</small></p>
         <p><a href="https://console.firebase.google.com/project/${encodeURIComponent(firebaseProjectId)}/firestore/data/~2Fcontacts">Voir dans Firestore</a></p>
       `
 
       const sent = await sendEmail({
         to: contactEmails,
-        subject: nettoyerSujet(`Nouveau contact : ${prenom} ${nom}`),
+        subject: nettoyerSujet(`${estInscription ? 'Inscription Alpha' : 'Nouveau contact'} : ${prenom} ${nom}`),
         html: emailHtml,
         replyTo: email,
       })
@@ -209,4 +283,4 @@ export default defineEventHandler(async (event) => {
     console.error('Contact API error:', err)
     throw createError({ statusCode: 500, message: err.message || 'Server Error' })
   }
-})
+}

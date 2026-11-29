@@ -11,7 +11,7 @@
 // un admin pouvait créer une page "Contact" ou "Photos" en Firestore qui
 // n'était jamais rendue nulle part, l'URL restant capturée par le fichier
 // statique).
-export const HARDCODED_SLUGS = ["accueil", "contact", "messages", "event-list", "agenda", "photos", "membre"];
+export const HARDCODED_SLUGS = ["accueil", "contact", "messages", "event-list", "agenda", "photos", "membre", "dons"];
 
 export const ANIMATIONS = [
   { id: "none", label: "Aucune", css: "" },
@@ -38,6 +38,14 @@ export const ANIMATION_ORIGINE = { id: "origine", label: "D'origine" };
 
 const DEFAULT_MESSAGES_BODY = `<p>Les messages partages a l'eglise ne sont pas faits pour s'arreter au dimanche.</p><p>📺 Replonge dans la parole sur notre chaine YouTube :</p><ul><li>(Re)decouvre les messages qui t'ont touche.</li><li>Laisse Dieu te parler a nouveau, ou d'une maniere nouvelle.</li><li>Partage-les avec tes proches pour semer l'esperance autour de toi.</li></ul><p>Que ce soit pour approfondir, reentendre une parole qui t'a marque(e), ou rester connecte(e) dans la semaine, ces moments sont la pour toi.</p><p><strong>Abonne-toi des maintenant pour ne rien manquer et garde la flamme allumee.</strong></p>`;
 const DEFAULT_MESSAGES_GRADIENT = `radial-gradient(circle at 94.35% 89.61%, #054886 0%, 20%, rgba(5, 72, 134, 0) 40%), radial-gradient(circle at 9.07% 95.57%, rgba(238, 108, 113, 0.99) 0%, 25%, rgba(238, 108, 113, 0) 50%), radial-gradient(circle at 4.04% 13.51%, #054886 0%, 42%, rgba(5, 72, 134, 0) 70%), radial-gradient(circle at 93.32% 10.65%, #EF4B54 0%, 42%, rgba(239, 75, 84, 0) 70%), radial-gradient(circle at 48.90% 49.52%, #FFFFFF 0%, 100%, rgba(255, 255, 255, 0) 100%)`;
+// Le bloc Contact a deux mises en page : dès qu'une URL de carte est
+// renseignée, il passe en « page Contact » (formulaire + carte), qui n'affiche
+// ni l'image, ni les questions d'introduction, ni les réseaux sociaux. Ces
+// réglages sont alors masqués dans l'éditeur plutôt que d'y rester sans effet.
+const avecCarte = (props) => Boolean(props?.mapEmbedUrl);
+// Questions d'intro du contact : seulement en mise en page sans carte, et si
+// l'interrupteur « Questions intro » n'est pas coupé (absent = affiché).
+const sansQuestions = (props) => avecCarte(props) || props?.showQuestions === false;
 // ─── TYPES DE BLOCS ────────────────────────────────────────────────────────────
 export const BLOCK_TYPES = {
   hero: {
@@ -66,10 +74,9 @@ export const BLOCK_TYPES = {
         max: 900,
       },
       { key: "overlay", label: "Overlay sombre", type: "boolean" },
-      { key: "overlayColor", label: "Fond overlay", type: "color" },
+      { key: "overlayColor", label: "Fond overlay", type: "color", hiddenWhen: (p) => !p?.overlay },
       { key: "overlayText", label: "Texte principal (remplace logo)", type: "text" },
-      { key: "textColor", label: "Couleur texte", type: "color" },
-      { key: "showButton", label: "Afficher bouton", type: "boolean" },
+      { key: "textColor", label: "Couleur texte", type: "color", hiddenWhen: (p) => !p?.overlayText },
     ],
   },
 
@@ -89,7 +96,6 @@ export const BLOCK_TYPES = {
     schema: [
       { key: "title", label: "Titre", type: "text" },
       { key: "subtitle", label: "Sous-titre", type: "text" },
-      { key: "backgroundColor", label: "Fond", type: "color" },
       { key: "textColor", label: "Couleur texte", type: "color" },
       { key: "animation", label: "Animation", type: "animation" },
       {
@@ -170,7 +176,7 @@ export const BLOCK_TYPES = {
     schema: [
       { key: "title", label: "Titre", type: "text" },
       { key: "subtitle", label: "Sous-titre", type: "text" },
-      { key: "body", label: "Contenu", type: "textarea" },
+      { key: "body", label: "Contenu", type: "richtext" },
       { key: "image", label: "Image principale", type: "image" },
       { key: "images", label: "Images supplémentaires (galerie)", type: "images" },
       { key: "reverse", label: "Image à gauche", type: "boolean" },
@@ -233,11 +239,12 @@ export const BLOCK_TYPES = {
     defaults: {
       title: "Rejoins-nous",
       subtitle: "Chaque dimanche",
-      location: "dans votre ville",
+      location: "à Morlaix",
       horaires: [
         { heure: "9h30", label: "Accueil café" },
         { heure: "10h00", label: "Célébration" },
       ],
+      horairesPosition: "dessous",
       backgroundGradient:
         "linear-gradient(to bottom, #064886 0%, #e58b8b 100%)",
     },
@@ -245,6 +252,7 @@ export const BLOCK_TYPES = {
       { key: "title", label: "Titre", type: "text" },
       { key: "subtitle", label: "Sous-titre", type: "text" },
       { key: "location", label: "Lieu", type: "text" },
+      { key: "horairesPosition", label: "Position des horaires", type: "select", options: ["dessous", "cote"] },
       { key: "backgroundGradient", label: "Fond (CSS)", type: "text" },
       {
         key: "horaires",
@@ -298,18 +306,58 @@ export const BLOCK_TYPES = {
       textColor: "#ffffff",
       showQuestions: true,
       showSocials: true,
+      labelPrenom: "Prénom",
+      labelNom: "Nom de famille",
+      labelVille: "Ville",
+      labelEmail: "Email",
+      labelMessage: "Ton message",
+      showVille: true,
+      showNewsletter: true,
+      newsletterText: "Oui, je souhaite m'abonner à la newsletter.",
+      submitText: "C'est parti !",
+      successText: "Message envoyé, à bientôt !",
+      requiredNote: "Les champs marqués d'un * sont obligatoires.",
+      question1: "Tu as une question ?",
+      question2: "Tu désires parler à un pasteur ?",
+      question3: "Tu souhaites recevoir notre newsletter ?",
+      sendingText: "Envoi...",
+      errorRequiredText: "Merci de renseigner les champs obligatoires.",
+      errorEmailText: "Merci de saisir une adresse email valide.",
+      errorShortText: "Ton message est un peu trop court.",
+      mapTitle: "Carte — Église Cieux Ouverts Morlaix",
+      mapButtonText: "Afficher la carte",
       animation: "fadeIn",
     },
     schema: [
       { key: "title", label: "Titre", type: "text" },
-      { key: "addressTitle", label: "Adresse titre", type: "text" },
-      { key: "addressLine", label: "Adresse ligne", type: "text" },
-      { key: "image", label: "Image gauche", type: "image" },
+      { key: "addressTitle", label: "Adresse titre", type: "text", hiddenWhen: (p) => !avecCarte(p) },
+      { key: "addressLine", label: "Adresse ligne", type: "text", hiddenWhen: (p) => !avecCarte(p) },
+      { key: "image", label: "Image gauche", type: "image", hiddenWhen: avecCarte },
       { key: "mapEmbedUrl", label: "URL carte", type: "text" },
-      { key: "backgroundGradient", label: "Fond (CSS)", type: "text" },
-      { key: "textColor", label: "Texte couleur", type: "color" },
-      { key: "showQuestions", label: "Questions intro", type: "boolean" },
-      { key: "showSocials", label: "Réseaux sociaux", type: "boolean" },
+      { key: "backgroundGradient", label: "Fond (CSS)", type: "text", hiddenWhen: avecCarte },
+      { key: "textColor", label: "Texte couleur", type: "color", hiddenWhen: avecCarte },
+      { key: "showQuestions", label: "Questions intro", type: "boolean", hiddenWhen: avecCarte },
+      { key: "showSocials", label: "Réseaux sociaux", type: "boolean", hiddenWhen: avecCarte },
+      { key: "question1", label: "Question d'intro 1", type: "text", hiddenWhen: sansQuestions },
+      { key: "question2", label: "Question d'intro 2", type: "text", hiddenWhen: sansQuestions },
+      { key: "question3", label: "Question d'intro 3", type: "text", hiddenWhen: sansQuestions },
+      { key: "requiredNote", label: "Mention des champs obligatoires", type: "text" },
+      { key: "labelPrenom", label: "Champ « prénom »", type: "text", group: "formulaire" },
+      { key: "labelNom", label: "Champ « nom »", type: "text", group: "formulaire" },
+      { key: "showVille", label: "Demander la ville", type: "boolean", group: "formulaire" },
+      { key: "labelVille", label: "Champ « ville »", type: "text", group: "formulaire" },
+      { key: "labelEmail", label: "Champ « e-mail »", type: "text", group: "formulaire" },
+      { key: "labelMessage", label: "Champ « message »", type: "text", group: "formulaire" },
+      { key: "showNewsletter", label: "Proposer la newsletter", type: "boolean", group: "formulaire" },
+      { key: "newsletterText", label: "Texte de la case newsletter", type: "text", group: "formulaire" },
+      { key: "submitText", label: "Texte du bouton d'envoi", type: "text", group: "formulaire" },
+      { key: "successText", label: "Message après l'envoi", type: "text", group: "formulaire" },
+      { key: "sendingText", label: "Bouton pendant l'envoi", type: "text", group: "textes" },
+      { key: "errorRequiredText", label: "Erreur : champ obligatoire vide", type: "text", group: "textes" },
+      { key: "errorEmailText", label: "Erreur : e-mail invalide", type: "text", group: "textes" },
+      { key: "errorShortText", label: "Erreur : message trop court", type: "text", group: "textes" },
+      { key: "mapTitle", label: "Titre de la carte (avant affichage)", type: "text", group: "textes", hiddenWhen: (p) => !avecCarte(p) },
+      { key: "mapButtonText", label: "Bouton « afficher la carte »", type: "text", group: "textes", hiddenWhen: (p) => !avecCarte(p) },
       { key: "animation", label: "Animation", type: "animation" },
     ],
   },
@@ -347,8 +395,8 @@ export const BLOCK_TYPES = {
       animation: "fadeIn",
     },
     schema: [
-      { key: "content", label: "Contenu HTML", type: "richtext" },
-      { key: "backgroundColor", label: "Fond (couleur)", type: "color" },
+      { key: "content", label: "Contenu", type: "richtext" },
+      { key: "backgroundColor", label: "Fond (couleur)", type: "color", hiddenWhen: (p) => Boolean(p?.backgroundGradient) },
       { key: "backgroundGradient", label: "Fond (dégradé)", type: "text" },
       { key: "textColor", label: "Couleur texte", type: "color" },
       {
@@ -457,12 +505,14 @@ export const BLOCK_TYPES = {
         label: "Alignement horizontal",
         type: "select",
         options: ["left", "center", "right"],
+        hiddenWhen: (p) => !p?.text && !p?.image,
       },
       {
         key: "contentVerticalAlign",
         label: "Alignement vertical",
         type: "select",
         options: ["top", "middle", "bottom"],
+        hiddenWhen: (p) => !p?.text && !p?.image,
       },
     ],
   },
@@ -479,8 +529,11 @@ export const BLOCK_TYPES = {
       animation: "fadeIn",
     },
     schema: [
-      { key: "videoId", label: "ID ou URL YouTube", type: "text", placeholder: "ID (ex: dQw4w9WgXcQ) ou lien complet youtube.com/watch?v=..." },
-      { key: "title", label: "Titre", type: "text" },
+      // `commun` : même valeur sur ordinateur, tablette et téléphone (voir
+      // champsCommuns). Une vidéo différente selon l'écran n'a pas de sens, et
+      // une surcharge mobile oubliée gardait l'ancienne vidéo sur téléphone.
+      { key: "videoId", label: "ID ou URL YouTube", type: "text", commun: true, placeholder: "ID (ex: dQw4w9WgXcQ) ou lien complet youtube.com/watch?v=..." },
+      { key: "title", label: "Titre de la vidéo (lu par les lecteurs d'écran)", type: "text", commun: true, noStyle: true },
       { key: "backgroundColor", label: "Fond", type: "color" },
       { key: "animation", label: "Animation", type: "animation" },
     ],
@@ -504,8 +557,8 @@ export const BLOCK_TYPES = {
     schema: [
       { key: "label", label: "Label", type: "text" },
       { key: "quote", label: "Citation", type: "textarea" },
-      { key: "ctaText", label: "Bouton texte", type: "text" },
-      { key: "ctaLink", label: "Bouton lien", type: "text" },
+      { key: "ctaText", label: "Bouton texte (s'affiche avec un lien)", type: "text" },
+      { key: "ctaLink", label: "Bouton lien (s'affiche avec un texte)", type: "text" },
       { key: "backgroundGradient", label: "Fond (CSS)", type: "text" },
       { key: "textColor", label: "Texte couleur", type: "color" },
       { key: "animation", label: "Animation", type: "animation" },
@@ -592,6 +645,12 @@ export const BLOCK_TYPES = {
           places: 2,
         },
       ],
+      placesText: "{nombre} place{s} à pourvoir",
+      applyText: "Je postule !",
+      sendingText: "Envoi…",
+      appliedText: "Candidature envoyée ✓",
+      successText: "Candidature envoyée ! L'équipe te répondra bientôt.",
+      errorText: "Impossible d'envoyer la candidature (déjà postulé ?).",
       backgroundColor: "#ffffff",
       textColor: "#064886",
       animation: "fadeIn",
@@ -610,6 +669,12 @@ export const BLOCK_TYPES = {
           { key: "places", label: "Places", type: "number", min: 1, max: 20 },
         ],
       },
+      { key: "placesText", label: "Places à pourvoir ({nombre} et {s} pour le pluriel sont remplacés)", type: "text", group: "textes" },
+      { key: "applyText", label: "Bouton pour postuler", type: "text", group: "textes" },
+      { key: "sendingText", label: "Bouton pendant l'envoi", type: "text", group: "textes" },
+      { key: "appliedText", label: "Bouton après candidature", type: "text", group: "textes" },
+      { key: "successText", label: "Message après candidature", type: "text", group: "textes" },
+      { key: "errorText", label: "Message si l'envoi échoue", type: "text", group: "textes" },
       { key: "backgroundColor", label: "Fond", type: "color" },
       { key: "textColor", label: "Couleur texte", type: "color" },
       { key: "animation", label: "Animation", type: "animation" },
@@ -768,6 +833,560 @@ export const BLOCK_TYPES = {
     ],
   },
 
+  bandeau: {
+    label: "Bandeau défilant",
+    icon: "📢",
+    category: "layout",
+    animations: "none",
+    defaults: {
+      text: "Découvrez nos prochains événements\nParcours Alpha : inscriptions ouvertes",
+      link: "/event-list",
+      separator: "✦",
+      speed: 30,
+      pauseOnHover: true,
+      backgroundColor: "#064886",
+      textColor: "#ffffff",
+    },
+    schema: [
+      { key: "text", label: "Messages (un par ligne)", type: "textarea" },
+      { key: "link", label: "Lien au clic (ex : /event-list)", type: "text" },
+      { key: "separator", label: "Séparateur", type: "text", noStyle: true },
+      { key: "speed", label: "Durée d'un tour (secondes)", type: "number", min: 5, max: 120 },
+      { key: "pauseOnHover", label: "Pause au survol", type: "boolean" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+    ],
+  },
+
+  diaporama: {
+    label: "Diaporama d'affiches",
+    icon: "🎞️",
+    category: "media",
+    animations: "wrapper",
+    defaults: {
+      title: "",
+      items: [
+        { image: "/images/slides/soiree-cieux-ouverts-2026-11-27.jpg", alt: "Soirée Cieux Ouverts : louange, prières, adoration. Vendredi 27 novembre, 19 h 30.", link: "/agenda", fin: "2026-11-27" },
+        { image: "/images/slides/noel-2026-12-13.jpg", alt: "Célébration de Noël, dimanche 13 décembre. Les enfants seront mis à l'honneur !", link: "/agenda", fin: "2026-12-13" },
+        { image: "/images/slides/librairie-ephemere.jpg", alt: "Librairie éphémère, dès aujourd'hui et jusqu'à début janvier : livres chrétiens pour les enfants, pour les femmes, Bibles, romans et ouvrages pour tous.", link: "", fin: "2027-01-10" },
+        { image: "/images/slides/ecole-du-disciple-janvier.jpg", alt: "École du disciple, nouvelle session en janvier. Le mardi de 19 h 30 à 21 h 30.", link: "/agenda", fin: "2027-01-31" },
+        { image: "/images/slides/baptemes-2027-01-10.jpg", alt: "Baptêmes le dimanche 10 janvier 2027, suivis d'un buffet.", link: "/agenda", fin: "2027-01-10" },
+      ],
+      interval: 6,
+      regionLabel: "À l'affiche",
+      prevLabel: "Affiche précédente",
+      nextLabel: "Affiche suivante",
+      pauseLabel: "Mettre le diaporama en pause",
+      playLabel: "Relancer le diaporama",
+      slideLabel: "Affiche",
+      agenda: true,
+      agendaJours: 30,
+      agendaHebdo: true,
+      legendes: true,
+      legendeFond: "#06182b",
+      legendeCouleur: "#ffffff",
+      largeurMax: 900,
+      backgroundColor: "#0b2440",
+      textColor: "#ffffff",
+      animation: "none",
+    },
+    schema: [
+      { key: "title", label: "Titre au-dessus (facultatif)", type: "text" },
+      {
+        key: "items",
+        label: "Affiches (format 16:9, comme à l'église)",
+        type: "array",
+        subFields: [
+          { key: "image", label: "Image", type: "image" },
+          { key: "legende", label: "Texte sous l'affiche (vide = début du texte ci-dessous)", type: "text" },
+          { key: "alt", label: "Ce que dit l'affiche, avec la date et l'heure (lu aux malvoyants, et comparé à l'agenda)", type: "textarea" },
+          { key: "link", label: "Lien au clic (ex : /agenda, vide = aucun)", type: "text" },
+          { key: "fin", label: "Afficher jusqu'au (inclus, vide = toujours)", type: "date" },
+        ],
+      },
+      { key: "interval", label: "Secondes par affiche", type: "number", min: 3, max: 60 },
+      { key: "agenda", label: "Ajouter d'office les prochains événements de l'agenda qui ont une affiche (sauf réunions de chaque semaine)", type: "boolean" },
+      { key: "agendaHebdo", label: "… y compris les réunions de chaque semaine qui ont leur image", type: "boolean", hiddenWhen: (p) => p?.agenda === false },
+      { key: "agendaJours", label: "… combien de jours à l'avance", type: "number", min: 1, max: 90, hiddenWhen: (p) => p?.agenda === false },
+      { key: "legendes", label: "Afficher un texte sous chaque affiche", type: "boolean" },
+      { key: "legendeFond", label: "Couleur du bandeau du texte", type: "color", hiddenWhen: (p) => p?.legendes === false },
+      { key: "legendeCouleur", label: "Couleur du texte du bandeau", type: "color", hiddenWhen: (p) => p?.legendes === false },
+      { key: "largeurMax", label: "Largeur maximale du diaporama (px, 480 à 1200)", type: "number", min: 480, max: 1200 },
+      { key: "regionLabel", label: "Nom du diaporama (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "prevLabel", label: "Flèche « précédent » (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "nextLabel", label: "Flèche « suivant » (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "pauseLabel", label: "Bouton pause (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "playLabel", label: "Bouton lecture (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "slideLabel", label: "Nom d'une affiche (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur des commandes", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  inscriptionAlpha: {
+    label: "Inscription Parcours Alpha",
+    icon: "📝",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "S'inscrire au Parcours Alpha",
+      intro: "Gratuit, sans engagement, sans aucune pression. Laisse-nous tes coordonnées : nous te recontactons avec les informations pratiques avant la première soirée.",
+      parcours: "Prochain parcours Alpha",
+      capacity: 0,
+      fullText: "Désolé, ce parcours est complet. Contacte-nous pour être prévenu du prochain.",
+      showAddress: true,
+      labelPrenom: "Prénom",
+      labelNom: "Nom",
+      labelEmail: "E-mail",
+      labelTelephone: "Téléphone",
+      labelAdresse: "Adresse postale (facultatif)",
+      showMessage: true,
+      labelMessage: "Un mot pour nous (facultatif)",
+      consentText: "J'accepte que mes coordonnées soient utilisées pour organiser le parcours. Elles sont conservées jusqu'à la fin du parcours, puis supprimées sous trois mois.",
+      submitText: "Je m'inscris",
+      successText: "Merci, ton inscription est bien enregistrée. Nous te recontactons très vite.",
+      placesText: "Plus que {restant} place{s} sur {total}",
+      fullBadgeText: "Complet",
+      sendingText: "Envoi…",
+      errorRequiredText: "Merci de renseigner les champs obligatoires.",
+      errorEmailText: "Merci de saisir une adresse e-mail valide.",
+      errorPhoneText: "Merci de saisir un numéro de téléphone valide.",
+      errorConsentText: "Merci de cocher la case d'accord pour l'utilisation de tes coordonnées.",
+      backgroundColor: "#ffffff",
+      textColor: "#1a1a2e",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "intro", label: "Introduction", type: "textarea" },
+      { key: "parcours", label: "Nom du parcours (ex : Parcours d'automne, le mardi soir)", type: "text", noStyle: true },
+      { key: "capacity", label: "Nombre de places (0 = illimité)", type: "number", min: 0, max: 500 },
+      { key: "fullText", label: "Message quand c'est complet", type: "textarea", noStyle: true },
+      { key: "showAddress", label: "Demander l'adresse postale", type: "boolean", group: "formulaire" },
+      { key: "labelPrenom", label: "Champ « prénom »", type: "text", group: "formulaire" },
+      { key: "labelNom", label: "Champ « nom »", type: "text", group: "formulaire" },
+      { key: "labelEmail", label: "Champ « e-mail »", type: "text", group: "formulaire" },
+      { key: "labelTelephone", label: "Champ « téléphone »", type: "text", group: "formulaire" },
+      { key: "labelAdresse", label: "Champ « adresse »", type: "text", group: "formulaire" },
+      { key: "showMessage", label: "Proposer un champ message", type: "boolean", group: "formulaire" },
+      { key: "labelMessage", label: "Champ « message »", type: "text", group: "formulaire" },
+      { key: "consentText", label: "Texte de consentement", type: "textarea", group: "formulaire" },
+      { key: "submitText", label: "Texte du bouton", type: "text", group: "formulaire" },
+      { key: "successText", label: "Message de confirmation", type: "textarea", group: "formulaire" },
+      { key: "placesText", label: "Places restantes ({restant}, {total} et {s} pour le pluriel sont remplacés)", type: "text", group: "textes", hiddenWhen: (p) => !Number(p?.capacity) },
+      { key: "fullBadgeText", label: "Étiquette quand c'est complet", type: "text", group: "textes", hiddenWhen: (p) => !Number(p?.capacity) },
+      { key: "sendingText", label: "Bouton pendant l'envoi", type: "text", group: "textes" },
+      { key: "errorRequiredText", label: "Erreur : champ obligatoire vide", type: "text", group: "textes" },
+      { key: "errorEmailText", label: "Erreur : e-mail invalide", type: "text", group: "textes" },
+      { key: "errorPhoneText", label: "Erreur : téléphone invalide", type: "text", group: "textes" },
+      { key: "errorConsentText", label: "Erreur : case d'accord non cochée", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  evenements: {
+    label: "Prochains événements",
+    icon: "📅",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "Prochains événements",
+      subtitle: "",
+      filter: "tous",
+      maxItems: 6,
+      emptyText: "Aucun événement à venir pour le moment. Revenez bientôt !",
+      showAgendaLink: true,
+      agendaLinkText: "Voir tout l'agenda",
+      bookText: "🎟️ Réserver",
+      moreText: "En savoir plus",
+      regularText: "Rendez-vous régulier",
+      errorText: "Les événements n'ont pas pu être chargés. Réessayez dans un instant.",
+      backgroundColor: "#ffffff",
+      textColor: "#064886",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "subtitle", label: "Sous-titre", type: "text" },
+      {
+        key: "filter",
+        label: "Événements affichés (tous / ponctuels / reguliers)",
+        type: "select",
+        options: ["tous", "ponctuels", "reguliers"],
+      },
+      { key: "maxItems", label: "Nombre maximum", type: "number", min: 1, max: 12 },
+      { key: "emptyText", label: "Texte si aucun événement", type: "text" },
+      { key: "showAgendaLink", label: "Lien vers l'agenda", type: "boolean" },
+      { key: "agendaLinkText", label: "Texte du lien vers l'agenda", type: "text", group: "textes", hiddenWhen: (p) => p?.showAgendaLink === false },
+      { key: "bookText", label: "Bouton billetterie", type: "text", group: "textes" },
+      { key: "moreText", label: "Bouton « en savoir plus »", type: "text", group: "textes" },
+      { key: "regularText", label: "Étiquette des rendez-vous réguliers", type: "text", group: "textes" },
+      { key: "errorText", label: "Message si le chargement échoue", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  sectionTitle: {
+    label: "Titre de section",
+    icon: "🔖",
+    category: "layout",
+    animations: "wrapper",
+    defaults: {
+      title: "Titre de la section",
+      subtitle: "",
+      align: "center",
+      showDivider: true,
+      dividerColor: "",
+      backgroundColor: "#ffffff",
+      textColor: "#064886",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "subtitle", label: "Sous-titre (facultatif)", type: "text" },
+      { key: "align", label: "Alignement", type: "select", options: ["center", "left", "right"] },
+      { key: "showDivider", label: "Trait décoratif sous le titre", type: "boolean" },
+      { key: "dividerColor", label: "Couleur du trait (vide = couleur du texte)", type: "color" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  callToAction: {
+    label: "Appel à l'action (boutons)",
+    icon: "👉",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "Envie d'en savoir plus ?",
+      text: "",
+      primaryLabel: "Nous contacter",
+      primaryLink: "/contact",
+      secondaryLabel: "",
+      secondaryLink: "",
+      backgroundColor: "#064886",
+      textColor: "#ffffff",
+      buttonColor: "#d97777",
+      buttonTextColor: "#ffffff",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Phrase d'appel", type: "text" },
+      { key: "text", label: "Texte complémentaire (facultatif)", type: "textarea" },
+      { key: "primaryLabel", label: "Premier bouton : texte", type: "text", group: "textes" },
+      { key: "primaryLink", label: "Premier bouton : lien (ex. /contact ou https://…)", type: "text", group: "textes" },
+      { key: "secondaryLabel", label: "Second bouton : texte (vide = pas de second bouton)", type: "text", group: "textes" },
+      { key: "secondaryLink", label: "Second bouton : lien", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "buttonColor", label: "Couleur du bouton", type: "color" },
+      { key: "buttonTextColor", label: "Couleur du texte du bouton", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  infosPratiques: {
+    label: "Horaires et infos pratiques",
+    icon: "🕙",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "Infos pratiques",
+      subtitle: "",
+      items: [
+        { icon: "⛪", label: "Culte", text: "Chaque dimanche à 10h" },
+        { icon: "📍", label: "Adresse", text: "2 rue Jean Monnet\n29600 Morlaix" },
+      ],
+      buttonLabel: "",
+      buttonLink: "",
+      backgroundColor: "#f4f8fc",
+      textColor: "#064886",
+      cardColor: "#ffffff",
+      buttonColor: "#064886",
+      buttonTextColor: "#ffffff",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "subtitle", label: "Sous-titre (facultatif)", type: "text" },
+      {
+        key: "items",
+        label: "Informations (culte, adresse, accès, parking…)",
+        type: "array",
+        subFields: [
+          { key: "icon", label: "Icône (un emoji, ex. 🅿️)", type: "text" },
+          { key: "label", label: "Intitulé", type: "text" },
+          { key: "text", label: "Détail", type: "textarea" },
+        ],
+      },
+      { key: "buttonLabel", label: "Bouton : texte (vide = pas de bouton)", type: "text", group: "textes" },
+      { key: "buttonLink", label: "Bouton : lien (ex. lien Google Maps)", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "cardColor", label: "Couleur des cartes", type: "color" },
+      { key: "buttonColor", label: "Couleur du bouton", type: "color" },
+      { key: "buttonTextColor", label: "Couleur du texte du bouton", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  temoignages: {
+    label: "Témoignages (carrousel)",
+    icon: "🗣️",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "Ils témoignent",
+      items: [
+        { quote: "Écris ici le témoignage d'une personne de l'église.", name: "Prénom", role: "", photo: "" },
+      ],
+      prevLabel: "Témoignage précédent",
+      nextLabel: "Témoignage suivant",
+      slideLabel: "Témoignage",
+      backgroundColor: "#f4f8fc",
+      textColor: "#064886",
+      cardColor: "#ffffff",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      {
+        key: "items",
+        label: "Témoignages",
+        type: "array",
+        subFields: [
+          { key: "quote", label: "Témoignage", type: "textarea" },
+          { key: "name", label: "Prénom (ou prénom et nom)", type: "text" },
+          { key: "role", label: "Précision (ex. « membre depuis 2019 »)", type: "text" },
+          { key: "photo", label: "Photo", type: "image" },
+        ],
+      },
+      { key: "prevLabel", label: "Flèche « précédent » (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "nextLabel", label: "Flèche « suivant » (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "slideLabel", label: "Nom d'un témoignage (lecteurs d'écran)", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "cardColor", label: "Couleur des cartes", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  colonnes: {
+    label: "Colonnes de texte",
+    icon: "▥",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "",
+      subtitle: "",
+      columns: 2,
+      items: [
+        { image: "", title: "Première colonne", text: "Écris ici le texte de la première colonne.", linkLabel: "", link: "" },
+        { image: "", title: "Deuxième colonne", text: "Écris ici le texte de la deuxième colonne.", linkLabel: "", link: "" },
+      ],
+      backgroundColor: "#ffffff",
+      textColor: "#064886",
+      buttonColor: "#064886",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre (facultatif)", type: "text" },
+      { key: "subtitle", label: "Sous-titre (facultatif)", type: "text" },
+      { key: "columns", label: "Nombre de colonnes (1 à 3)", type: "number", min: 1, max: 3 },
+      {
+        key: "items",
+        label: "Colonnes",
+        type: "array",
+        subFields: [
+          { key: "image", label: "Image (facultatif)", type: "image" },
+          { key: "title", label: "Titre", type: "text" },
+          { key: "text", label: "Texte", type: "textarea" },
+          { key: "linkLabel", label: "Bouton : texte (vide = pas de bouton)", type: "text" },
+          { key: "link", label: "Bouton : lien", type: "text" },
+        ],
+      },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "buttonColor", label: "Couleur des boutons", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  compteARebours: {
+    label: "Compte à rebours",
+    icon: "⏳",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "Plus que quelques jours…",
+      subtitle: "",
+      targetDate: "2026-12-25 10:00",
+      showSeconds: true,
+      doneText: "C'est maintenant !",
+      daysLabel: "Jours",
+      hoursLabel: "Heures",
+      minutesLabel: "Minutes",
+      secondsLabel: "Secondes",
+      buttonLabel: "",
+      buttonLink: "",
+      backgroundColor: "#064886",
+      textColor: "#ffffff",
+      cardColor: "rgba(255, 255, 255, 0.14)",
+      buttonColor: "#d97777",
+      buttonTextColor: "#ffffff",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "subtitle", label: "Sous-titre (facultatif)", type: "text" },
+      { key: "targetDate", label: "Date et heure visées (AAAA-MM-JJ HH:MM, heure de l'appareil du visiteur)", type: "text", noStyle: true, placeholder: "2026-12-25 10:00" },
+      { key: "showSeconds", label: "Afficher les secondes", type: "boolean" },
+      { key: "doneText", label: "Message quand la date est passée", type: "text" },
+      { key: "daysLabel", label: "Mot « jours »", type: "text", group: "textes" },
+      { key: "hoursLabel", label: "Mot « heures »", type: "text", group: "textes" },
+      { key: "minutesLabel", label: "Mot « minutes »", type: "text", group: "textes" },
+      { key: "secondsLabel", label: "Mot « secondes »", type: "text", group: "textes", hiddenWhen: (p) => p?.showSeconds === false },
+      { key: "buttonLabel", label: "Bouton : texte (vide = pas de bouton)", type: "text", group: "textes" },
+      { key: "buttonLink", label: "Bouton : lien", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "cardColor", label: "Couleur des cases", type: "text" },
+      { key: "buttonColor", label: "Couleur du bouton", type: "color" },
+      { key: "buttonTextColor", label: "Couleur du texte du bouton", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  don: {
+    label: "Soutenir l'église (don)",
+    icon: "💙",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      icon: "💙",
+      title: "Soutenir l'église",
+      text: "Votre générosité permet à l'église de vivre et d'accueillir chacun. Merci !",
+      note: "",
+      buttonLabel: "Faire un don",
+      buttonLink: "/dons",
+      backgroundColor: "#fdf2f2",
+      textColor: "#064886",
+      buttonColor: "#d97777",
+      buttonTextColor: "#ffffff",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "icon", label: "Icône (un emoji, vide = aucune)", type: "text", noStyle: true },
+      { key: "title", label: "Titre", type: "text" },
+      { key: "text", label: "Texte", type: "textarea" },
+      { key: "note", label: "Petite mention sous le bouton (facultatif)", type: "text" },
+      { key: "buttonLabel", label: "Bouton : texte", type: "text", group: "textes" },
+      { key: "buttonLink", label: "Bouton : lien vers la page de don", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "buttonColor", label: "Couleur du bouton", type: "color" },
+      { key: "buttonTextColor", label: "Couleur du texte du bouton", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  virement: {
+    label: "Coordonnées bancaires (virement)",
+    icon: "🏦",
+    category: "content",
+    animations: "wrapper",
+    defaults: {
+      title: "Faire un don par virement",
+      intro: "Vous pouvez soutenir l'église par un virement ponctuel ou permanent depuis votre banque, avec les coordonnées ci-dessous.",
+      holderLabel: "Titulaire du compte",
+      holder: "EGLISE CIEUX OUVERTS",
+      ibanLabel: "IBAN",
+      iban: "FR73 3000 2058 3500 0007 0681 D82",
+      bicLabel: "BIC",
+      bic: "CRLYFRPPXXX",
+      bankLabel: "Banque",
+      bank: "LCL – Le Crédit Lyonnais, Morlaix",
+      note: "Merci de tout cœur pour votre générosité !",
+      copyLabel: "Copier",
+      copiedLabel: "Copié !",
+      backgroundColor: "#f4f8fc",
+      textColor: "#064886",
+      cardColor: "#ffffff",
+      buttonColor: "#064886",
+      buttonTextColor: "#ffffff",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "intro", label: "Texte d'introduction", type: "textarea" },
+      { key: "holder", label: "Titulaire du compte", type: "text", noStyle: true },
+      { key: "iban", label: "IBAN", type: "text", noStyle: true },
+      { key: "bic", label: "BIC", type: "text", noStyle: true },
+      { key: "bank", label: "Banque (vide = ligne masquée)", type: "text", noStyle: true },
+      { key: "note", label: "Mention sous les coordonnées (facultatif)", type: "textarea" },
+      { key: "holderLabel", label: "Libellé : titulaire", type: "text", group: "textes" },
+      { key: "ibanLabel", label: "Libellé : IBAN", type: "text", group: "textes" },
+      { key: "bicLabel", label: "Libellé : BIC", type: "text", group: "textes" },
+      { key: "bankLabel", label: "Libellé : banque", type: "text", group: "textes" },
+      { key: "copyLabel", label: "Bouton : copier (vide = pas de bouton)", type: "text", group: "textes" },
+      { key: "copiedLabel", label: "Message après copie", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "cardColor", label: "Couleur de la carte", type: "color" },
+      { key: "buttonColor", label: "Couleur des boutons", type: "color" },
+      { key: "buttonTextColor", label: "Couleur du texte des boutons", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
+  audio: {
+    label: "Audio / prédications",
+    icon: "🎧",
+    category: "media",
+    animations: "wrapper",
+    defaults: {
+      title: "Écouter les messages",
+      subtitle: "",
+      items: [
+        { title: "Titre du message", speaker: "", date: "", description: "", audioUrl: "" },
+      ],
+      emptyText: "L'enregistrement sera bientôt disponible.",
+      downloadText: "Télécharger",
+      backgroundColor: "#ffffff",
+      textColor: "#064886",
+      cardColor: "#f4f8fc",
+      animation: "fadeIn",
+    },
+    schema: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "subtitle", label: "Sous-titre (facultatif)", type: "text" },
+      {
+        key: "items",
+        label: "Enregistrements",
+        type: "array",
+        subFields: [
+          { key: "title", label: "Titre du message", type: "text" },
+          { key: "speaker", label: "Intervenant", type: "text" },
+          { key: "date", label: "Date (ex. 12 octobre)", type: "text" },
+          { key: "description", label: "Description (facultatif)", type: "textarea" },
+          { key: "audioUrl", label: "Lien du fichier audio (mp3…, https://…)", type: "text", placeholder: "https://…/message.mp3" },
+        ],
+      },
+      { key: "emptyText", label: "Texte quand il n'y a pas encore d'audio", type: "text", group: "textes" },
+      { key: "downloadText", label: "Lien de téléchargement (vide = pas de lien)", type: "text", group: "textes" },
+      { key: "backgroundColor", label: "Fond", type: "color" },
+      { key: "textColor", label: "Couleur texte", type: "color" },
+      { key: "cardColor", label: "Couleur des cartes", type: "color" },
+      { key: "animation", label: "Animation", type: "animation" },
+    ],
+  },
+
   footer: {
     label: "Footer",
     icon: "📋",
@@ -803,8 +1422,6 @@ export const BLOCK_TYPES = {
       { key: "fontSize", label: "Taille police infos", type: "number", min: 10, max: 48 },
       { key: "titleFontSize", label: "Taille police titre", type: "number", min: 14, max: 72 },
       { key: "textColor", label: "Couleur texte", type: "color" },
-      { key: "titleBoldStart", label: "Début gras titre (index)", type: "number", min: 0, max: 50 },
-      { key: "titleBoldEnd", label: "Fin gras titre (index)", type: "number", min: 0, max: 50 },
     ],
   },
 };
@@ -838,6 +1455,8 @@ export function createBlock(type, props = {}) {
 export function getDefaultHomePage() {
   return [
     createBlock("hero"),
+    createBlock("bandeau"),
+    createBlock("diaporama"),
     createBlock("bienvenue"),
     createBlock("rejoins"),
     createBlock("aspirations"),
@@ -896,19 +1515,95 @@ export function getDefaultPhotosPage() {
     .map((block, i) => ({ ...block, id: `default-photos-${i}` }));
 }
 
+// Contenu historique de la page Événements tant que personne ne l'a éditée :
+// un seul bloc, sauvegardé tel quel en Firestore avec son id par défaut.
+// Il affirmait « Aucun événement pour le moment » même quand l'agenda en
+// contenait — voir upgradeLegacyBilletterie().
+const LEGACY_BILLETTERIE_MARKER = "Aucun événement pour le moment.";
+
+export const PARCOURS_ALPHA_PROPS = {
+  title: "Parcours Alpha",
+  subtitle: "Des soirées pour explorer le sens de la vie et la foi chrétienne",
+  body: "<p>Alpha est une série de rencontres qui permet d'explorer librement, en petits groupes, les bases de la foi chrétienne. Que tu sois croyant, curieux ou sceptique, tu es bienvenu : chacun peut dire ce qu'il pense, ou ne rien dire du tout.</p><p><strong>Des questions pour y réfléchir</strong></p><ul><li>Qui est Jésus ?</li><li>Comment pouvons-nous avoir la foi ?</li><li>Comment Dieu nous guide-t-il ?</li></ul><div style=\"background:#fff;border-left:4px solid #064886;border-radius:8px;padding:14px 18px;margin:14px 0;\"><p style=\"margin:0;\"><strong>Prochain parcours</strong> : [à compléter : date de début]<br><strong>Lieu</strong> : 2 rue Jean Monnet, 29600 Morlaix</p></div><p><strong>Gratuit, sans engagement, sans aucune pression.</strong></p>",
+  image: "/images/activites-repas.jpg",
+  reverse: false,
+  ctaText: "Je m'inscris au parcours Alpha",
+  ctaLink: "#inscription-alpha",
+  backgroundColor: "#f6f8fc",
+  textColor: "#1a1a2e",
+  animation: "slideLeft",
+};
+
+const carte = (n, t, d) => `<div style="flex:1 1 260px;background:#fff;border-radius:14px;padding:22px;box-shadow:0 2px 10px rgba(6,72,134,.08);text-align:left;"><div style="width:34px;height:34px;border-radius:50%;background:#064886;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:10px;">${n}</div><h3 style="margin:0 0 8px;color:#064886;">${t}</h3><p style="margin:0;line-height:1.6;">${d}</p></div>`;
+
+export const PARCOURS_ALPHA_DEROULEMENT = {
+  content: `<div style="max-width:900px;margin:0 auto;text-align:center;"><h2 style="color:#064886;margin:0 0 24px;">Comment se passe une rencontre</h2><div style="display:flex;flex-wrap:wrap;gap:18px;">${carte(1, "Un exposé", "Un temps pour présenter les bases de la foi chrétienne, à l'oral ou en vidéo.")}${carte(2, "Un échange en petits groupes", "Chacun partage ses idées et ses questions. Tu peux dire tout ce que tu veux, ou rien du tout. Un animateur aide à guider la conversation.")}</div></div>`,
+  backgroundColor: "#ffffff",
+  textColor: "#1a1a2e",
+  textAlign: "left",
+  padding: 60,
+  animation: "fadeIn",
+};
+
+export const PARCOURS_ALPHA_TROUVER = {
+  content: `<div style="max-width:900px;margin:0 auto;text-align:center;"><h2 style="color:#064886;margin:0 0 18px;">Où nous trouver ?</h2><p style="line-height:2;margin:0 0 18px;">📍 <strong>Localisation</strong> : 2 rue Jean Monnet, 29600 Morlaix<br>📞 <strong>Téléphone</strong> : <a href="tel:+33620705496">06 20 70 54 96</a><br>🅿️ <strong>Parking</strong> : disponible sur place</p><iframe title="Carte : 2 rue Jean Monnet, Morlaix" src="https://www.google.com/maps?q=2+Rue+Jean+Monnet,+29600+Morlaix,+France&output=embed" width="100%" height="320" style="border:0;border-radius:12px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><p style="margin:16px 0 0;"><a href="https://www.google.com/maps/dir/?api=1&destination=2+Rue+Jean+Monnet,+29600+Morlaix,+France" target="_blank" rel="noopener" style="display:inline-block;background:#064886;color:#fff;padding:10px 24px;border-radius:999px;text-decoration:none;font-weight:600;">Ouvrir l'itinéraire</a></p></div>`,
+  backgroundColor: "#f6f8fc",
+  textColor: "#1a1a2e",
+  textAlign: "left",
+  padding: 60,
+  animation: "fadeIn",
+};
+
+export const PARCOURS_ALPHA_FAQ = {
+  title: "Questions fréquentes",
+  subtitle: "Pour en savoir plus sur Alpha : parcoursalpha.fr",
+  items: [
+    { question: "À qui s'adresse le parcours ?", answer: "À tous, quelles que soient tes croyances ou tes expériences." },
+    { question: "Combien ça coûte ?", answer: "Rien : c'est offert." },
+    { question: "Suis-je obligé de revenir ?", answer: "Non. Il n'y a ni suivi ni pression : si tu ne souhaites pas revenir, ce n'est pas un problème." },
+    { question: "Que se passe-t-il après mon inscription ?", answer: "Nous te contactons avec les informations pratiques avant la première rencontre. Plus d'infos sur parcoursalpha.fr." },
+  ],
+  openFirst: false,
+  backgroundColor: "#f6f8fc",
+  textColor: "#064886",
+  animation: "fadeIn",
+};
+
 export function getDefaultBilletteriePage() {
   return [
     createBlock("richText", {
-      content: `<div style="max-width:820px;margin:0 auto;text-align:center;"><h1 style="font-family:'Playfair Display',Georgia,serif;font-style:italic;color:#064886;">Billetterie Événements</h1><p>Découvrez et réservez vos places pour nos prochains événements.</p><p><strong>Aucun événement pour le moment.</strong></p><p>Revenez bientôt pour de nouvelles dates.</p></div>`,
+      content: `<div style="max-width:820px;margin:0 auto;text-align:center;"><h1 style="font-family:'Playfair Display',Georgia,serif;font-style:italic;color:#064886;">Billetterie Événements</h1><p>Découvrez nos prochains rendez-vous et réservez vos places.</p></div>`,
       backgroundColor: "#ffffff",
       textColor: "#1a1a2e",
       textAlign: "left",
-      padding: 70,
+      padding: 50,
       animation: "fadeIn",
     }),
+    createBlock("evenements", { title: "", maxItems: 6 }),
+    createBlock("textImage", PARCOURS_ALPHA_PROPS),
+    createBlock("richText", PARCOURS_ALPHA_DEROULEMENT),
+    createBlock("inscriptionAlpha"),
+    createBlock("faq", PARCOURS_ALPHA_FAQ),
+    createBlock("richText", PARCOURS_ALPHA_TROUVER),
   ]
     .filter(Boolean)
     .map((block, i) => ({ ...block, id: `default-billetterie-${i}` }));
+}
+
+/**
+ * Page Événements jamais retouchée depuis l'admin (le bloc par défaut
+ * d'origine, intact) → remplacée par la page par défaut actuelle (liste des
+ * prochains événements + parcours Alpha). Tout contenu réellement édité est
+ * renvoyé tel quel : on ne touche jamais au travail de l'admin.
+ */
+export function upgradeLegacyBilletterie(blocks) {
+  const seul = Array.isArray(blocks) && blocks.length === 1 ? blocks[0] : null;
+  const intact =
+    seul?.id === "default-billetterie-0" &&
+    seul?.type === "richText" &&
+    typeof seul?.props?.content === "string" &&
+    seul.props.content.includes(LEGACY_BILLETTERIE_MARKER);
+  return intact ? getDefaultBilletteriePage() : blocks;
 }
 
 export function getDefaultContactPage() {
@@ -925,6 +1620,28 @@ export function getDefaultContactPage() {
   ]
     .filter(Boolean)
     .map((block, i) => ({ ...block, id: `default-contact-${i}` }));
+}
+
+// Page /dons : contenu de départ tant que personne ne l'a éditée dans l'admin.
+export function getDefaultDonsPage() {
+  return [
+    createBlock("sectionTitle", {
+      title: "Soutenir l'église",
+      subtitle: "Vos dons permettent à l'Église Cieux Ouverts de vivre, d'accueillir et de servir à Morlaix.",
+    }),
+    createBlock("quote", {
+      quote: "Que chacun donne comme il l'a résolu en son cœur, sans tristesse ni contrainte ; car Dieu aime celui qui donne avec joie.",
+      author: "2 Corinthiens 9.7",
+    }),
+    createBlock("virement"),
+    createBlock("callToAction", {
+      title: "Une question sur les dons ?",
+      primaryLabel: "Nous contacter",
+      primaryLink: "/contact",
+    }),
+  ]
+    .filter(Boolean)
+    .map((block, i) => ({ ...block, id: `default-dons-${i}` }));
 }
 
 // ─── Pages d'erreur par défaut ─────────────────────────────────────────────
@@ -1052,6 +1769,7 @@ export function normalizePageBlocks(slug, blocks) {
     return getDefaultPageBySlug(slug);
   if (slug === "messages") return normalizeMessagesBlocks(blocks);
   if (slug === "contact") return normalizeContactBlocks(blocks);
+  if (slug === "event-list") return upgradeLegacyBilletterie(blocks);
   return blocks;
 }
 
@@ -1061,5 +1779,19 @@ export function getDefaultPageBySlug(slug) {
   if (slug === "photos") return getDefaultPhotosPage();
   if (slug === "event-list") return getDefaultBilletteriePage();
   if (slug === "contact") return getDefaultContactPage();
+  if (slug === "dons") return getDefaultDonsPage();
   return [];
+}
+
+/**
+ * Champs d'un type de bloc marqués `commun: true` dans son schema : ils ont la
+ * même valeur sur tous les formats. Une modification faite en mode Tablette ou
+ * Mobile s'écrit sur la valeur de base (useAdmin.updateBlock), et une
+ * surcharge par format déjà enregistrée pour ces champs est ignorée au rendu
+ * (resolveResponsive) comme dans l'éditeur.
+ */
+export function champsCommuns(type) {
+  return new Set(
+    (BLOCK_TYPES[type]?.schema || []).filter((f) => f.commun).map((f) => f.key),
+  );
 }

@@ -8,6 +8,12 @@ export interface FieldSchema {
   options?: string[]
   placeholder?: string
   subFields?: FieldSchema[]
+  // Masque le champ dans l'éditeur quand il n'aurait aucun effet avec les
+  // réglages actuels du bloc (ex. : champ propre à l'autre mise en page).
+  hiddenWhen?: (props: Record<string, any>) => boolean
+  // Texte affiché sans police/taille réglable ni « Déplacer ».
+  noStyle?: boolean
+  group?: string
 }
 
 export type FieldType =
@@ -22,6 +28,7 @@ export type FieldType =
   | 'image'
   | 'array'
   | 'images'
+  | 'date' // sous-champ d'un tableau uniquement (FieldArray), valeur AAAA-MM-JJ
 
 export type AnimationStrategy = 'wrapper' | 'internal' | 'none'
 
@@ -99,6 +106,10 @@ export interface ExtraElement {
   fontSize?: string
   fontFamily?: string
   textAlign?: string
+  // Mise en forme choisie dans la sidebar (boutons G/I/S de AutoEditor.vue).
+  bold?: boolean
+  italic?: boolean
+  underline?: boolean
   // Clé du champ de schema d'origine si cet élément a été créé via « Rendre
   // déplaçable »/« Déplacer » (AutoEditor.vue) — permet de retrouver
   // l'élément déjà promu pour relancer le positionnement dessus (bouton

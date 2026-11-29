@@ -16,6 +16,10 @@ export default defineNuxtConfig({
   // @ts-expect-error: routeRules valid at runtime but absent from this Nuxt version's InputConfig type
   routeRules: {
     '/billetterie': { redirect: '/event-list' },
+    // Ancienne adresse de la recherche cachée des prédications, désormais
+    // sur /messages?recherche (voir pages/messages.vue). 302 : rien à figer
+    // dans les caches ni chez les moteurs pour une page non publique.
+    '/predications': { redirect: { to: '/messages?recherche', statusCode: 302 } },
     // Source UNIQUE des en-têtes de sécurité : ces règles s'appliquent aux
     // réponses SSR et sont en plus recopiées par Nitro dans le `_headers`
     // final pour les fichiers statiques. Les redéclarer dans `public/_headers`
@@ -36,9 +40,9 @@ export default defineNuxtConfig({
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'strict-origin-when-cross-origin',
         'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-        // Sans `includeSubDomains` : le domaine cieuxouverts.bzh n'est pas
-        // encore rattaché à ce projet Pages, et rien ne garantit que tous ses
-        // futurs sous-domaines seront en HTTPS.
+        // Sans `includeSubDomains` : seul www.cieuxouverts.bzh est servi par
+        // ce projet Pages, rien ne garantit que les autres sous-domaines du
+        // domaine (OVH) seront en HTTPS.
         'strict-transport-security': 'max-age=15552000',
       },
     },
@@ -49,6 +53,18 @@ export default defineNuxtConfig({
       // Retire la classe no-js dès que JS s'exécute : avec JS désactivé elle
       // reste et active les fallbacks CSS (contenu/animations visibles, SEO).
       script: [{ innerHTML: "document.documentElement.classList.remove('no-js')", tagPosition: 'head' }],
+      // Application installable (PWA) : manifeste + service worker
+      // (public/sw.js, enregistré par plugins/pwa.client.ts).
+      link: [
+        // Logo du menu demandé avant la centaine de modulepreload JS : sinon,
+        // à la première visite (rien en cache), il n'arrivait qu'après eux,
+        // plusieurs secondes après le reste de la page.
+        { rel: 'preload', as: 'image', href: '/logo-nav.png', fetchpriority: 'high', tagPriority: 'critical' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/favicon-192.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/favicon-180.png' },
+      ],
       // `main` est la seule branche destinée à être indexée. Cloudflare
       // Pages construit toute autre branche en Preview — donc chaque PR a
       // sa propre URL publique (`https://<hash>.eglise-cieux-ouverts.pages.dev`)
@@ -56,9 +72,15 @@ export default defineNuxtConfig({
       // restait indexable si un robot la découvrait. `CF_PAGES_BRANCH` est
       // absent en dev/build local (build:e2e compris), d'où la garde sur sa
       // présence : ne pas ajouter ce meta hors Cloudflare Pages.
-      meta: process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== 'main'
-        ? [{ name: 'robots', content: 'noindex, nofollow' }]
-        : [],
+      meta: [
+        { name: 'theme-color', content: '#064886' },
+        // Nom sous l'icône une fois ajouté à l'écran d'accueil d'un iPhone.
+        { name: 'apple-mobile-web-app-title', content: 'Cieux Ouverts' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        ...(process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== 'main'
+          ? [{ name: 'robots', content: 'noindex, nofollow' }]
+          : []),
+      ],
     },
     pageTransition: { name: 'page', mode: 'out-in' },
   },
@@ -73,6 +95,15 @@ export default defineNuxtConfig({
   ],
   nitro: {
     preset: process.env.PW_TEST === '1' ? 'node-server' : 'cloudflare-pages',
+    // Fichiers statiques servis sans passer par la fonction serveur (chaque
+    // appel de la fonction compte dans le quota quotidien de Cloudflare).
+    // Nitro liste un fichier par règle et coupe à 100 règles : la Bible de la
+    // salle VR (66 fichiers) en dépassait. Des dossiers entiers d'abord.
+    cloudflare: {
+      pages: {
+        routes: { exclude: ['/bible/*', '/images/*', '/photos/*'] },
+      },
+    },
   },
   hooks: {
     'build:before': async () => {
@@ -106,6 +137,10 @@ export default defineNuxtConfig({
       FIREBASE_PROJECT_ID: process.env.NUXT_PUBLIC_FIREBASE_PROJECT_ID,
       FIREBASE_STORAGE_BUCKET: process.env.NUXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
       FIREBASE_MESSAGING_SENDER_ID: process.env.NUXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+      // Adresse publique du site : balise canonical, Open Graph, données
+      // structurées. Domaine personnalisé rattaché au projet Pages ; l'apex
+      // cieuxouverts.bzh redirige vers www (redirection OVH, hors de ce dépôt).
+      SITE_URL: process.env.NUXT_PUBLIC_SITE_URL || 'https://www.cieuxouverts.bzh',
       FIREBASE_APP_ID: process.env.NUXT_PUBLIC_FIREBASE_APP_ID,
       apiUrl: process.env.PUBLIC_API_URL || process.env.NUXT_PUBLIC_API_URL
     }
