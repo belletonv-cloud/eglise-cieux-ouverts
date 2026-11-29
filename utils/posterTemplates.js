@@ -465,15 +465,22 @@ MODELES_AFFICHES.push(
     zones: [
       {
         cle: 'jour',
-        libelle: 'Jour (dans l\'étiquette en haut)',
-        valeur: ({ dates }) => jourSemaineMaj(dates),
+        libelle: 'Jour et date (dans l\'étiquette en haut)',
+        // « LUN. 7 DÉC. » : le jour et la date de la séance tiennent dans l'étiquette.
+        // Plusieurs jours : seulement les jours de la semaine, comme avant.
+        valeur: ({ dates }) => {
+          const ds = liste(dates)
+          if (ds.length !== 1) return jourSemaineMaj(dates)
+          const d = dateObj(ds[0])
+          return `${ABR_JOURS[d.getDay()]} ${d.getDate()} ${MOIS_ABR[d.getMonth()]}`.toUpperCase()
+        },
         x: 209,
         alignement: 'centre',
         haut: 68,
         largeurMax: 250,
         famille: 'DM Sans Affiche',
         graisse: '700',
-        taille: 38,
+        taille: 34,
         espacement: 0.19,
         couleur: '#FFF8EA',
         angle: -2.9,
@@ -605,6 +612,7 @@ MODELES_AFFICHES.push(
 
 // ── Six affiches de plus : rendez-vous réguliers du PowerPoint ───────────
 const ABR_JOURS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.']
+const MOIS_ABR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const jourAbrege = isos => liste(isos).map(d => ABR_JOURS[dateObj(d).getDay()]).join(SEP_JOURS)
 // « 11 août » : jour et mois en minuscules ; plusieurs jours : « 11 • 12 août ».
 const jourMois = isos => dateCourteMaj(isos).toLowerCase()
