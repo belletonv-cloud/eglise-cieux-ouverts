@@ -62,6 +62,23 @@ test.describe('Affiches : textes par défaut', () => {
     expect(new Set(fonds).size).toBe(fonds.length)
   })
 
+  test('quatre autres modèles : jour, date courte et heure écrits depuis la séance', () => {
+    const v = { date: '2026-12-07', heure: '18:30' }
+    const cas: [string, string, Record<string, string>][] = [
+      ['Sentin-Elles', 'sentin-elles', { jour: 'LUNDI', heure: '18H30' }],
+      ['Jeûne & prières', 'jeune-et-prieres', { jour: '7', mois: 'DÉCEMBRE' }],
+      ['Soirée de prières pour les malades', 'soiree-priere-malades', { date: '7 DÉCEMBRE', accueil: 'ACCUEIL 18H30' }],
+      ['Café-ciné 🎬', 'cafe-cine', { date: '7 DÉCEMBRE', heure: '18H30' }],
+    ]
+    for (const [titre, id, attendu] of cas) {
+      const m = modelePourEvenement(titre)
+      expect(m.id, titre).toBe(id)
+      expect(textesParDefaut(m, v), titre).toEqual(attendu)
+    }
+    // Sans heure ni date : zones vides (rien n'est écrit), pas « undefined ».
+    expect(textesParDefaut(modelePourEvenement('Sentin-Elles'), {})).toEqual({ jour: '', heure: '' })
+  })
+
   test('modèle Soirée « rythme » : rythme de la fiche + heure, jamais choisi d\'office', () => {
     const m = modelePourImage('/affiches/modeles/soiree-cieux-ouverts-rythme.jpg')
     expect(m?.id).toBe('soiree-cieux-ouverts-rythme')

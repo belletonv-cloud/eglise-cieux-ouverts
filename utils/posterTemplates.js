@@ -22,6 +22,7 @@ export const POLICES_AFFICHES = [
   { famille: 'Lexend Affiche', fichier: '/fonts/affiches/lexend-800.ttf', graisse: '800' },
   { famille: 'Bebas Affiche', fichier: '/fonts/affiches/bebas-neue-400.ttf', graisse: '400' },
   { famille: 'Montserrat Affiche', fichier: '/fonts/affiches/montserrat-400.ttf', graisse: '400' },
+  { famille: 'Crimson Affiche', fichier: '/fonts/affiches/crimson-pro-400.ttf', graisse: '400' },
 ]
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -236,7 +237,7 @@ MODELES_AFFICHES.push(
         valeur: v => horaireAffiche(v, { majuscules: true }),
         x: 1095, // centre du cadre
         alignement: 'centre',
-        haut: 98,
+        base: 127,
         largeurMax: 700,
         famille: 'DM Sans Affiche',
         graisse: '700',
@@ -282,7 +283,7 @@ MODELES_AFFICHES.push(
         libelle: 'Date',
         valeur: ({ date }) => dateEnToutesLettres(date).toUpperCase(),
         x: 50,
-        haut: 122,
+        base: 210,
         largeurMax: 1350,
         famille: 'Bebas Affiche',
         graisse: '400',
@@ -295,7 +296,7 @@ MODELES_AFFICHES.push(
         libelle: 'Heure',
         valeur: ({ heure }) => heureAffiche(heure),
         x: 62,
-        haut: 262,
+        base: 350,
         largeurMax: 700,
         famille: 'Bebas Affiche',
         graisse: '400',
@@ -319,7 +320,7 @@ MODELES_AFFICHES.push(
         valeur: v => horaireAffiche(v, { majuscules: true }),
         x: 420,
         alignement: 'centre',
-        haut: 806,
+        base: 874,
         largeurMax: 780,
         famille: 'Bebas Affiche',
         graisse: '400',
@@ -344,7 +345,7 @@ MODELES_AFFICHES.push(
         valeur: v => horaireAffiche(v, { majuscules: true, avecHeure: false }),
         x: 800,
         alignement: 'centre',
-        haut: 349,
+        base: 381,
         largeurMax: 1100,
         famille: 'Montserrat Affiche',
         graisse: '400',
@@ -374,6 +375,161 @@ MODELES_AFFICHES.push(
         taille: 54,
         couleur: '#FEE296',
         ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+)
+
+// ── Quatre autres affiches du PowerPoint ─────────────────────────────────
+const NUM_JOUR = iso => { const m = /^\d{4}-\d{2}-(\d{2})$/.exec(iso || ''); return m ? String(Number(m[1])) : '' }
+const jourSemaineMaj = (iso) => dateEnToutesLettres(iso).split(' ')[0].toUpperCase()
+const moisMaj = (iso) => dateEnToutesLettres(iso).split(' ').slice(2).join(' ').toUpperCase()
+const dateCourteMaj = (iso) => (iso && dateEnToutesLettres(iso) ? `${NUM_JOUR(iso)} ${moisMaj(iso)}` : '')
+
+MODELES_AFFICHES.push(
+  {
+    id: 'sentin-elles',
+    libelle: 'Sentin-Elles (jour et heure)',
+    motsCles: ['sentin'],
+    fond: '/affiches/modeles/sentin-elles.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour (dans l\'étiquette en haut)',
+        valeur: ({ date }) => (dateEnToutesLettres(date) ? jourSemaineMaj(date) : ''),
+        x: 209,
+        alignement: 'centre',
+        haut: 68,
+        largeurMax: 250,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 38,
+        espacement: 0.19,
+        couleur: '#FFF8EA',
+        angle: -2.9,
+      },
+      {
+        cle: 'heure',
+        libelle: 'Heure (dans l\'étiquette en bas)',
+        valeur: ({ heure }) => heureAffiche(heure),
+        x: 957,
+        alignement: 'centre',
+        haut: 752,
+        largeurMax: 240,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 38,
+        espacement: 0.19,
+        couleur: '#FFF8EA',
+        angle: -2.9,
+      },
+    ],
+  },
+  {
+    id: 'jeune-et-prieres',
+    libelle: 'Jeûne & prières (jour et mois)',
+    motsCles: ['jeûne'],
+    fond: '/affiches/modeles/jeune-et-prieres.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour',
+        valeur: ({ date }) => NUM_JOUR(date),
+        x: 722,
+        alignement: 'centre',
+        base: 428,
+        largeurMax: 900,
+        famille: 'Crimson Affiche',
+        graisse: '400',
+        taille: 128,
+        couleur: '#FFC989',
+      },
+      {
+        cle: 'mois',
+        libelle: 'Mois',
+        valeur: ({ date }) => moisMaj(date),
+        x: 728,
+        alignement: 'centre',
+        base: 538,
+        largeurMax: 900,
+        famille: 'Crimson Affiche',
+        graisse: '400',
+        taille: 128,
+        couleur: '#FFC989',
+      },
+    ],
+  },
+  {
+    id: 'soiree-priere-malades',
+    libelle: 'Soirée de prières pour les malades (date et accueil)',
+    motsCles: ['malades'],
+    fond: '/affiches/modeles/soiree-priere-malades.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 53,
+        base: 833,
+        largeurMax: 720,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 100,
+        couleur: '#FFFFFF',
+      },
+      {
+        cle: 'accueil',
+        libelle: 'Accueil (heure)',
+        valeur: ({ heure }) => (heure ? `ACCUEIL ${heureAffiche(heure)}` : ''),
+        x: 872,
+        base: 833,
+        largeurMax: 700,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 100,
+        couleur: '#FFFFFF',
+      },
+    ],
+  },
+  {
+    id: 'cafe-cine',
+    libelle: 'Café-ciné (date et heure)',
+    motsCles: ['café-ciné', 'cafe-cine', 'café ciné'],
+    fond: '/affiches/modeles/cafe-cine.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 1380,
+        alignement: 'centre',
+        base: 472,
+        largeurMax: 440,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 76,
+        couleur: '#FFFFFF',
+      },
+      {
+        cle: 'heure',
+        libelle: 'Heure',
+        valeur: ({ heure }) => heureAffiche(heure),
+        x: 1378,
+        alignement: 'centre',
+        base: 546,
+        largeurMax: 440,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 76,
+        couleur: '#FFFFFF',
       },
     ],
   },
@@ -479,7 +635,8 @@ function dessinerZone(ctx, zone, texte) {
   }
   const espacementPx = (zone.espacement || 0) * taille
   const mesure = ctx.measureText(texte)
-  const y = zone.haut + mesure.actualBoundingBoxAscent
+  // `base` (ligne de base) l'emporte sur `haut` : pour des majuscules, un accent (É, Û) ne doit pas faire descendre la ligne.
+  const y = zone.base != null ? zone.base : zone.haut + mesure.actualBoundingBoxAscent
   // `x` est le bord gauche de l'encre, ou son centre / son bord droit selon `alignement`.
   const largeurFinale = largeurTexte(ctx, texte, espacementPx)
   const gauche = zone.alignement === 'centre' ? zone.x - largeurFinale / 2 : zone.alignement === 'droite' ? zone.x - largeurFinale : zone.x
@@ -487,6 +644,12 @@ function dessinerZone(ctx, zone, texte) {
   ctx.save()
   ctx.fillStyle = zone.couleur
   ctx.textBaseline = 'alphabetic'
+  if (zone.angle) {
+    // Texte penché (étiquettes de l'original) : rotation autour du centre du texte.
+    ctx.translate(gauche + largeurFinale / 2, y - mesure.actualBoundingBoxAscent / 2)
+    ctx.rotate(zone.angle * Math.PI / 180)
+    ctx.translate(-(gauche + largeurFinale / 2), -(y - mesure.actualBoundingBoxAscent / 2))
+  }
   if (zone.ombre) {
     ctx.shadowColor = zone.ombre.couleur
     ctx.shadowBlur = zone.ombre.flou
