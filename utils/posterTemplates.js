@@ -20,6 +20,9 @@
 export const POLICES_AFFICHES = [
   { famille: 'DM Sans Affiche', fichier: '/fonts/affiches/dm-sans-700.ttf', graisse: '700' },
   { famille: 'Lexend Affiche', fichier: '/fonts/affiches/lexend-800.ttf', graisse: '800' },
+  { famille: 'Bebas Affiche', fichier: '/fonts/affiches/bebas-neue-400.ttf', graisse: '400' },
+  { famille: 'Montserrat Affiche', fichier: '/fonts/affiches/montserrat-400.ttf', graisse: '400' },
+  { famille: 'Crimson Affiche', fichier: '/fonts/affiches/crimson-pro-400.ttf', graisse: '400' },
 ]
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -161,6 +164,576 @@ MODELES_AFFICHES.push({
   ],
 })
 
+// Soirée Cieux Ouverts, version « rythme » : le même fond, mais au lieu de la
+// date d'une séance, le rythme de la fiche (« Chaque dernier vendredi du
+// mois ») — pour l'affiche générique qui ne change pas d'un mois à l'autre.
+// Positions relevées sur l'affiche d'origine (Canva, « generique »).
+MODELES_AFFICHES.push({
+  id: 'soiree-cieux-ouverts-rythme',
+  libelle: 'Soirée Cieux Ouverts — rythme (« Chaque dernier vendredi du mois »)',
+  motsCles: [],
+  fond: '/affiches/modeles/soiree-cieux-ouverts-rythme.jpg',
+  largeur: 1600,
+  hauteur: 900,
+  zones: [
+    {
+      cle: 'rythme',
+      libelle: 'Rythme',
+      valeur: ({ rythme }) => rythmeAffiche(rythme),
+      x: 47,
+      haut: 712,
+      largeurMax: 1040,
+      famille: 'DM Sans Affiche',
+      graisse: '700',
+      taille: 60.5,
+      couleur: '#FFFFFF',
+      ombre: { couleur: 'rgba(40, 20, 10, 0.28)', flou: 14 },
+    },
+    {
+      cle: 'heure',
+      libelle: 'Heure',
+      valeur: ({ heure }) => heureAffiche(heure),
+      x: 57,
+      haut: 791,
+      largeurMax: 700,
+      famille: 'Lexend Affiche',
+      graisse: '800',
+      taille: 91,
+      espacement: -0.04,
+      couleur: '#104770',
+    },
+  ],
+})
+
+// ── Modèles tirés du PowerPoint Canva (autres affiches de l'église) ──────
+// Fonds recomposés depuis les calques, sans le texte qui change (rythme,
+// date, heure) ; les titres fixes (« Réunion de prières »…) restent dans le
+// fond, dans leurs polices d'origine. Les textes variables sont réécrits en
+// polices libres : Bebas Neue et Montserrat (OFL) là où l'original en est
+// proche, DM Sans pour les polices payantes (Garet, TAN Nimbus).
+
+// « Chaque mercredi • 19H30 » ; sans rythme (événement d'un jour) : la date.
+function horaireAffiche({ rythme, date, heure }, { majuscules = false, avecHeure = true } = {}) {
+  const base = rythmeAffiche(rythme) || dateEnToutesLettres(date)
+  const h = avecHeure ? heureAffiche(heure) : ''
+  const texte = [base, h].filter(Boolean).join(' • ')
+  return majuscules ? texte.toUpperCase() : texte
+}
+
+const OMBRE_SOMBRE = { couleur: 'rgba(20, 10, 5, 0.45)', flou: 12 }
+
+MODELES_AFFICHES.push(
+  {
+    id: 'reunion-de-prieres',
+    libelle: 'Réunion de prières (rythme et heure)',
+    motsCles: ['réunion de prière', 'reunion de priere'],
+    fond: '/affiches/modeles/reunion-de-prieres.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (dans le cadre)',
+        valeur: v => horaireAffiche(v, { majuscules: true }),
+        x: 1095, // centre du cadre
+        alignement: 'centre',
+        base: 127,
+        largeurMax: 700,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 42,
+        espacement: 0.03,
+        couleur: '#15141E',
+      },
+    ],
+  },
+  {
+    id: 'autel-de-louange',
+    libelle: 'Autel de louanges (rythme et heure)',
+    motsCles: ['autel de louange'],
+    fond: '/affiches/modeles/autel-de-louange.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure',
+        valeur: v => horaireAffiche(v),
+        x: 800,
+        alignement: 'centre',
+        haut: 488,
+        largeurMax: 1000,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 60,
+        couleur: '#104770',
+      },
+    ],
+  },
+  {
+    id: 'autel-de-louange-date',
+    libelle: 'Autel de louange (date et heure d\'une séance)',
+    motsCles: [],
+    fond: '/affiches/modeles/autel-de-louange-date.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateEnToutesLettres(date).toUpperCase(),
+        x: 50,
+        base: 210,
+        largeurMax: 1350,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 125,
+        couleur: '#FFFFFF',
+        ombre: OMBRE_SOMBRE,
+      },
+      {
+        cle: 'heure',
+        libelle: 'Heure',
+        valeur: ({ heure }) => heureAffiche(heure),
+        x: 62,
+        base: 350,
+        largeurMax: 700,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 125,
+        couleur: '#FFFFFF',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+  {
+    id: 'ecole-du-disciple',
+    libelle: 'École du disciple (rythme et heure)',
+    motsCles: ['école du disciple', 'ecole du disciple'],
+    fond: '/affiches/modeles/ecole-du-disciple.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure',
+        valeur: v => horaireAffiche(v, { majuscules: true }),
+        x: 420,
+        alignement: 'centre',
+        base: 874,
+        largeurMax: 780,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 97,
+        espacement: -0.02,
+        couleur: '#FFFFFF',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+  {
+    id: 'celebration',
+    libelle: 'Célébration (rythme)',
+    motsCles: ['célébration', 'celebration'],
+    fond: '/affiches/modeles/celebration.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'rythme',
+        libelle: 'Rythme',
+        valeur: v => horaireAffiche(v, { majuscules: true, avecHeure: false }),
+        x: 800,
+        alignement: 'centre',
+        base: 381,
+        largeurMax: 1100,
+        famille: 'Montserrat Affiche',
+        graisse: '400',
+        taille: 47,
+        couleur: '#10529B',
+      },
+    ],
+  },
+  {
+    id: 'agape',
+    libelle: 'Agape (rythme et heure)',
+    motsCles: ['agape'],
+    fond: '/affiches/modeles/agape.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (sous « Repas en commun »)',
+        valeur: v => horaireAffiche(v),
+        x: 811,
+        alignement: 'centre',
+        haut: 705,
+        largeurMax: 900,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 54,
+        couleur: '#FEE296',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+)
+
+// ── Quatre autres affiches du PowerPoint ─────────────────────────────────
+const NUM_JOUR = iso => { const m = /^\d{4}-\d{2}-(\d{2})$/.exec(iso || ''); return m ? String(Number(m[1])) : '' }
+const jourSemaineMaj = (iso) => dateEnToutesLettres(iso).split(' ')[0].toUpperCase()
+const moisMaj = (iso) => dateEnToutesLettres(iso).split(' ').slice(2).join(' ').toUpperCase()
+const dateCourteMaj = (iso) => (iso && dateEnToutesLettres(iso) ? `${NUM_JOUR(iso)} ${moisMaj(iso)}` : '')
+
+MODELES_AFFICHES.push(
+  {
+    id: 'sentin-elles',
+    libelle: 'Sentin-Elles (jour et heure)',
+    motsCles: ['sentin'],
+    fond: '/affiches/modeles/sentin-elles.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour (dans l\'étiquette en haut)',
+        valeur: ({ date }) => (dateEnToutesLettres(date) ? jourSemaineMaj(date) : ''),
+        x: 209,
+        alignement: 'centre',
+        haut: 68,
+        largeurMax: 250,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 38,
+        espacement: 0.19,
+        couleur: '#FFF8EA',
+        angle: -2.9,
+      },
+      {
+        cle: 'heure',
+        libelle: 'Heure (dans l\'étiquette en bas)',
+        valeur: ({ heure }) => heureAffiche(heure),
+        x: 957,
+        alignement: 'centre',
+        haut: 752,
+        largeurMax: 240,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 38,
+        espacement: 0.19,
+        couleur: '#FFF8EA',
+        angle: -2.9,
+      },
+    ],
+  },
+  {
+    id: 'jeune-et-prieres',
+    libelle: 'Jeûne & prières (jour et mois)',
+    motsCles: ['jeûne'],
+    fond: '/affiches/modeles/jeune-et-prieres.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour',
+        valeur: ({ date }) => NUM_JOUR(date),
+        x: 722,
+        alignement: 'centre',
+        base: 428,
+        largeurMax: 900,
+        famille: 'Crimson Affiche',
+        graisse: '400',
+        taille: 128,
+        couleur: '#FFC989',
+      },
+      {
+        cle: 'mois',
+        libelle: 'Mois',
+        valeur: ({ date }) => moisMaj(date),
+        x: 728,
+        alignement: 'centre',
+        base: 538,
+        largeurMax: 900,
+        famille: 'Crimson Affiche',
+        graisse: '400',
+        taille: 128,
+        couleur: '#FFC989',
+      },
+    ],
+  },
+  {
+    id: 'soiree-priere-malades',
+    libelle: 'Soirée de prières pour les malades (date et accueil)',
+    motsCles: ['malades'],
+    fond: '/affiches/modeles/soiree-priere-malades.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 53,
+        base: 833,
+        largeurMax: 720,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 100,
+        couleur: '#FFFFFF',
+      },
+      {
+        cle: 'accueil',
+        libelle: 'Accueil (heure)',
+        valeur: ({ heure }) => (heure ? `ACCUEIL ${heureAffiche(heure)}` : ''),
+        x: 872,
+        base: 833,
+        largeurMax: 700,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 100,
+        couleur: '#FFFFFF',
+      },
+    ],
+  },
+  {
+    id: 'cafe-cine',
+    libelle: 'Café-ciné (date et heure)',
+    motsCles: ['café-ciné', 'cafe-cine', 'café ciné'],
+    fond: '/affiches/modeles/cafe-cine.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 1380,
+        alignement: 'centre',
+        base: 472,
+        largeurMax: 440,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 76,
+        couleur: '#FFFFFF',
+      },
+      {
+        cle: 'heure',
+        libelle: 'Heure',
+        valeur: ({ heure }) => heureAffiche(heure),
+        x: 1378,
+        alignement: 'centre',
+        base: 546,
+        largeurMax: 440,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 76,
+        couleur: '#FFFFFF',
+      },
+    ],
+  },
+)
+
+// ── Six affiches de plus : rendez-vous réguliers du PowerPoint ───────────
+const ABR_JOURS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.']
+function jourAbrege(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
+  return m ? ABR_JOURS[new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()] : ''
+}
+// « 11 août » : jour et mois en minuscules (date au format AAAA-MM-JJ).
+const jourMois = iso => (dateEnToutesLettres(iso) ? `${NUM_JOUR(iso)} ${dateEnToutesLettres(iso).split(' ').slice(2).join(' ')}` : '')
+const ROSE_FUNNY = '#FF5D5D'
+
+MODELES_AFFICHES.push(
+  {
+    id: 'chemin-de-liberte',
+    libelle: 'Chemin de liberté (date et heure)',
+    motsCles: ['chemin de liberté'],
+    fond: '/affiches/modeles/chemin-de-liberte.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Date et heure',
+        valeur: ({ date, heure }) => [jourMois(date), heureAffiche(heure)].filter(Boolean).join(' '),
+        x: 798,
+        alignement: 'centre',
+        base: 481,
+        largeurMax: 700,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 60,
+        couleur: '#000000',
+      },
+    ],
+  },
+  {
+    id: 'groupe-de-marche',
+    libelle: 'Groupe de marche (date, heure et rythme)',
+    motsCles: ['groupe de marche'],
+    fond: '/affiches/modeles/groupe-de-marche.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date et heure',
+        valeur: ({ date, heure }) => [dateCourteMaj(date), heureAffiche(heure)].filter(Boolean).join(' '),
+        x: 94,
+        base: 458,
+        largeurMax: 900,
+        famille: 'Montserrat Affiche',
+        graisse: '400',
+        taille: 70,
+        couleur: '#FFFFFF',
+      },
+      {
+        cle: 'rythme',
+        libelle: 'Rythme (dans l\'étiquette en bas)',
+        valeur: ({ rythme }) => rythmeAffiche(rythme).toUpperCase(),
+        x: 1350,
+        alignement: 'centre',
+        base: 812,
+        largeurMax: 420,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 31,
+        couleur: '#7B0200',
+      },
+    ],
+  },
+  {
+    id: 'funny-time',
+    libelle: 'Funny Time (jour et date)',
+    motsCles: ['funny time'],
+    fond: '/affiches/modeles/funny-time.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour (« DIM. »)',
+        valeur: ({ date }) => jourAbrege(date),
+        x: 245,
+        alignement: 'centre',
+        base: 690,
+        largeurMax: 290,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 118,
+        couleur: ROSE_FUNNY,
+        angle: -10.3,
+        inclinaison: 0.18,
+      },
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 236,
+        alignement: 'centre',
+        base: 810,
+        largeurMax: 230,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 61,
+        couleur: '#FEE296',
+        angle: -10,
+        inclinaison: 0.18,
+      },
+    ],
+  },
+  {
+    id: 'testimony-time',
+    libelle: 'Testimony Time (jour et date)',
+    motsCles: ['testimony'],
+    fond: '/affiches/modeles/testimony-time.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour (« DIM. »)',
+        valeur: ({ date }) => jourAbrege(date),
+        x: 245,
+        alignement: 'centre',
+        base: 690,
+        largeurMax: 290,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 118,
+        couleur: ROSE_FUNNY,
+        angle: -10.3,
+        inclinaison: 0.18,
+      },
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 236,
+        alignement: 'centre',
+        base: 810,
+        largeurMax: 230,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 61,
+        couleur: '#FEE296',
+        angle: -10,
+        inclinaison: 0.18,
+      },
+    ],
+  },
+  {
+    id: 'explorateurs-time',
+    libelle: 'Explorateurs Time (rythme et heure)',
+    motsCles: ['explorateurs'],
+    fond: '/affiches/modeles/explorateurs-time.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (sous « 0-5 ans »)',
+        valeur: v => horaireAffiche(v),
+        x: 800,
+        alignement: 'centre',
+        haut: 548,
+        largeurMax: 760,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 44,
+        couleur: '#FFF8EA',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+  {
+    id: 'fondements-de-la-foi',
+    libelle: 'Les fondements de la foi (rythme et heure)',
+    motsCles: ['fondements de la foi'],
+    fond: '/affiches/modeles/fondements-de-la-foi.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (dans le bandeau)',
+        valeur: ({ rythme, date, heure }) => [rythmeAffiche(rythme) || dateEnToutesLettres(date), heureAffiche(heure)].filter(Boolean).join(', '),
+        x: 825,
+        alignement: 'centre',
+        base: 716,
+        largeurMax: 1000,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 62,
+        couleur: '#FFFFFF',
+        angle: 2.6,
+      },
+    ],
+  },
+)
+
 export function modeleParId(id) {
   return MODELES_AFFICHES.find(m => m.id === id) || null
 }
@@ -261,11 +834,22 @@ function dessinerZone(ctx, zone, texte) {
   }
   const espacementPx = (zone.espacement || 0) * taille
   const mesure = ctx.measureText(texte)
-  const y = zone.haut + mesure.actualBoundingBoxAscent
-  let x = zone.x + mesure.actualBoundingBoxLeft
+  // `base` (ligne de base) l'emporte sur `haut` : pour des majuscules, un accent (É, Û) ne doit pas faire descendre la ligne.
+  const y = zone.base != null ? zone.base : zone.haut + mesure.actualBoundingBoxAscent
+  // `x` est le bord gauche de l'encre, ou son centre / son bord droit selon `alignement`.
+  const largeurFinale = largeurTexte(ctx, texte, espacementPx)
+  const gauche = zone.alignement === 'centre' ? zone.x - largeurFinale / 2 : zone.alignement === 'droite' ? zone.x - largeurFinale : zone.x
+  let x = gauche + mesure.actualBoundingBoxLeft
   ctx.save()
   ctx.fillStyle = zone.couleur
   ctx.textBaseline = 'alphabetic'
+  if (zone.inclinaison) ctx.transform(1, 0, -zone.inclinaison, 1, zone.inclinaison * y, 0) // italique simulé
+  if (zone.angle) {
+    // Texte penché (étiquettes de l'original) : rotation autour du centre du texte.
+    ctx.translate(gauche + largeurFinale / 2, y - mesure.actualBoundingBoxAscent / 2)
+    ctx.rotate(zone.angle * Math.PI / 180)
+    ctx.translate(-(gauche + largeurFinale / 2), -(y - mesure.actualBoundingBoxAscent / 2))
+  }
   if (zone.ombre) {
     ctx.shadowColor = zone.ombre.couleur
     ctx.shadowBlur = zone.ombre.flou
