@@ -27,15 +27,39 @@ test.describe('Affiches : textes par défaut', () => {
     expect(m.id).toBe('soiree-cieux-ouverts')
     expect(textesParDefaut(m, { date: '2026-12-25', heure: '19:30' })).toEqual({ date: 'Vendredi 25 décembre', heure: '19H30' })
     // Sans modèle à lui : le modèle « Tout événement », qui écrit aussi titre et rythme.
-    const g = modelePourEvenement('Réunion de Prières 🙏')
+    const g = modelePourEvenement('Groupe de marche 🚶')
     expect(g.id).toBe('evenement')
-    expect(textesParDefaut(g, { date: '2026-12-02', heure: '19:30', titre: 'Réunion de Prières 🙏', rythme: 'chaque mercredi' })).toEqual({
-      titre: 'Réunion de Prières',
+    expect(textesParDefaut(g, { date: '2026-12-02', heure: '19:30', titre: 'Groupe de marche 🚶', rythme: 'chaque mercredi' })).toEqual({
+      titre: 'Groupe de marche',
       rythme: 'Chaque mercredi',
       date: 'Mercredi 2 décembre',
       heure: '19H30',
     })
     expect(modelePourImage('/affiches/modeles/evenement.jpg')?.id).toBe('evenement')
+  })
+
+  test('modèles du PowerPoint : proposés d\'après le titre, rythme + heure (ou date si pas de rythme)', () => {
+    const v = { date: '2026-12-17', heure: '19:30', rythme: 'chaque jeudi' }
+    const cas: [string, string, Record<string, string>][] = [
+      ['Réunion de Prières 🙏', 'reunion-de-prieres', { horaire: 'CHAQUE JEUDI • 19H30' }],
+      ['Autel de louange', 'autel-de-louange', { horaire: 'Chaque jeudi • 19H30' }],
+      ['École du disciple', 'ecole-du-disciple', { horaire: 'CHAQUE JEUDI • 19H30' }],
+      ['Célébration', 'celebration', { rythme: 'CHAQUE JEUDI' }],
+      ['Agapes', 'agape', { horaire: 'Chaque jeudi • 19H30' }],
+    ]
+    for (const [titre, id, attendu] of cas) {
+      const m = modelePourEvenement(titre)
+      expect(m.id, titre).toBe(id)
+      expect(textesParDefaut(m, v), titre).toEqual(attendu)
+    }
+    // Événement d'un jour (pas de rythme) : la date prend la place du rythme.
+    expect(textesParDefaut(modelePourEvenement('Autel de louange'), { date: '2026-12-17', heure: '19:30' })).toEqual({ horaire: 'Jeudi 17 décembre • 19H30' })
+    // Variante « date » de l'Autel de louange : choisie dans la liste, jamais d'office.
+    const d = modelePourImage('/affiches/modeles/autel-de-louange-date.jpg')!
+    expect(textesParDefaut(d, { date: '2026-12-17', heure: '19:30' })).toEqual({ date: 'JEUDI 17 DÉCEMBRE', heure: '19H30' })
+    // Chaque fond est reconnu, et un seul modèle par fond.
+    const fonds = MODELES_AFFICHES.map(m => m.fond)
+    expect(new Set(fonds).size).toBe(fonds.length)
   })
 
   test('modèle Soirée « rythme » : rythme de la fiche + heure, jamais choisi d\'office', () => {

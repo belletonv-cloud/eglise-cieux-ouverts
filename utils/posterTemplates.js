@@ -20,6 +20,8 @@
 export const POLICES_AFFICHES = [
   { famille: 'DM Sans Affiche', fichier: '/fonts/affiches/dm-sans-700.ttf', graisse: '700' },
   { famille: 'Lexend Affiche', fichier: '/fonts/affiches/lexend-800.ttf', graisse: '800' },
+  { famille: 'Bebas Affiche', fichier: '/fonts/affiches/bebas-neue-400.ttf', graisse: '400' },
+  { famille: 'Montserrat Affiche', fichier: '/fonts/affiches/montserrat-400.ttf', graisse: '400' },
 ]
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -202,6 +204,181 @@ MODELES_AFFICHES.push({
   ],
 })
 
+// ── Modèles tirés du PowerPoint Canva (autres affiches de l'église) ──────
+// Fonds recomposés depuis les calques, sans le texte qui change (rythme,
+// date, heure) ; les titres fixes (« Réunion de prières »…) restent dans le
+// fond, dans leurs polices d'origine. Les textes variables sont réécrits en
+// polices libres : Bebas Neue et Montserrat (OFL) là où l'original en est
+// proche, DM Sans pour les polices payantes (Garet, TAN Nimbus).
+
+// « Chaque mercredi • 19H30 » ; sans rythme (événement d'un jour) : la date.
+function horaireAffiche({ rythme, date, heure }, { majuscules = false, avecHeure = true } = {}) {
+  const base = rythmeAffiche(rythme) || dateEnToutesLettres(date)
+  const h = avecHeure ? heureAffiche(heure) : ''
+  const texte = [base, h].filter(Boolean).join(' • ')
+  return majuscules ? texte.toUpperCase() : texte
+}
+
+const OMBRE_SOMBRE = { couleur: 'rgba(20, 10, 5, 0.45)', flou: 12 }
+
+MODELES_AFFICHES.push(
+  {
+    id: 'reunion-de-prieres',
+    libelle: 'Réunion de prières (rythme et heure)',
+    motsCles: ['réunion de prière', 'reunion de priere'],
+    fond: '/affiches/modeles/reunion-de-prieres.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (dans le cadre)',
+        valeur: v => horaireAffiche(v, { majuscules: true }),
+        x: 1095, // centre du cadre
+        alignement: 'centre',
+        haut: 98,
+        largeurMax: 700,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 42,
+        espacement: 0.03,
+        couleur: '#15141E',
+      },
+    ],
+  },
+  {
+    id: 'autel-de-louange',
+    libelle: 'Autel de louanges (rythme et heure)',
+    motsCles: ['autel de louange'],
+    fond: '/affiches/modeles/autel-de-louange.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure',
+        valeur: v => horaireAffiche(v),
+        x: 800,
+        alignement: 'centre',
+        haut: 488,
+        largeurMax: 1000,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 60,
+        couleur: '#104770',
+      },
+    ],
+  },
+  {
+    id: 'autel-de-louange-date',
+    libelle: 'Autel de louange (date et heure d\'une séance)',
+    motsCles: [],
+    fond: '/affiches/modeles/autel-de-louange-date.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateEnToutesLettres(date).toUpperCase(),
+        x: 50,
+        haut: 122,
+        largeurMax: 1350,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 125,
+        couleur: '#FFFFFF',
+        ombre: OMBRE_SOMBRE,
+      },
+      {
+        cle: 'heure',
+        libelle: 'Heure',
+        valeur: ({ heure }) => heureAffiche(heure),
+        x: 62,
+        haut: 262,
+        largeurMax: 700,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 125,
+        couleur: '#FFFFFF',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+  {
+    id: 'ecole-du-disciple',
+    libelle: 'École du disciple (rythme et heure)',
+    motsCles: ['école du disciple', 'ecole du disciple'],
+    fond: '/affiches/modeles/ecole-du-disciple.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure',
+        valeur: v => horaireAffiche(v, { majuscules: true }),
+        x: 420,
+        alignement: 'centre',
+        haut: 806,
+        largeurMax: 780,
+        famille: 'Bebas Affiche',
+        graisse: '400',
+        taille: 97,
+        espacement: -0.02,
+        couleur: '#FFFFFF',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+  {
+    id: 'celebration',
+    libelle: 'Célébration (rythme)',
+    motsCles: ['célébration', 'celebration'],
+    fond: '/affiches/modeles/celebration.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'rythme',
+        libelle: 'Rythme',
+        valeur: v => horaireAffiche(v, { majuscules: true, avecHeure: false }),
+        x: 800,
+        alignement: 'centre',
+        haut: 349,
+        largeurMax: 1100,
+        famille: 'Montserrat Affiche',
+        graisse: '400',
+        taille: 47,
+        couleur: '#10529B',
+      },
+    ],
+  },
+  {
+    id: 'agape',
+    libelle: 'Agape (rythme et heure)',
+    motsCles: ['agape'],
+    fond: '/affiches/modeles/agape.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (sous « Repas en commun »)',
+        valeur: v => horaireAffiche(v),
+        x: 811,
+        alignement: 'centre',
+        haut: 705,
+        largeurMax: 900,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 54,
+        couleur: '#FEE296',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+)
+
 export function modeleParId(id) {
   return MODELES_AFFICHES.find(m => m.id === id) || null
 }
@@ -303,7 +480,10 @@ function dessinerZone(ctx, zone, texte) {
   const espacementPx = (zone.espacement || 0) * taille
   const mesure = ctx.measureText(texte)
   const y = zone.haut + mesure.actualBoundingBoxAscent
-  let x = zone.x + mesure.actualBoundingBoxLeft
+  // `x` est le bord gauche de l'encre, ou son centre / son bord droit selon `alignement`.
+  const largeurFinale = largeurTexte(ctx, texte, espacementPx)
+  const gauche = zone.alignement === 'centre' ? zone.x - largeurFinale / 2 : zone.alignement === 'droite' ? zone.x - largeurFinale : zone.x
+  let x = gauche + mesure.actualBoundingBoxLeft
   ctx.save()
   ctx.fillStyle = zone.couleur
   ctx.textBaseline = 'alphabetic'
