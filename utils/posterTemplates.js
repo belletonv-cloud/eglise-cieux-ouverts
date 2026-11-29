@@ -38,6 +38,24 @@ export function dateEnToutesLettres(iso) {
   return `${jour.charAt(0).toUpperCase()}${jour.slice(1)} ${d.getDate()} ${MOIS[d.getMonth()]}`
 }
 
+// Une ou plusieurs dates AAAA-MM-JJ (affiche qui annonce deux jours alors que
+// l'agenda a une fiche par jour) : toujours traitées comme une liste.
+const liste = x => (Array.isArray(x) ? x : [x]).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || ''))
+const dateObj = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) }
+// « Vendredi 19 et samedi 20 mars » ; mois différents : « Samedi 31 janvier et dimanche 1 février ».
+export function datesEnToutesLettres(isos) {
+  const ds = liste(isos)
+  if (ds.length < 2) return dateEnToutesLettres(ds[0])
+  const mois = d => dateObj(d).getMonth()
+  const morceaux = ds.map((d, i) => {
+    const t = dateEnToutesLettres(d)
+    // Le mois n'est écrit qu'à la fin d'un groupe de jours du même mois.
+    return i < ds.length - 1 && mois(d) === mois(ds[i + 1]) ? t.split(' ').slice(0, 2).join(' ') : t
+  })
+  const minuscule = t => t.charAt(0).toLowerCase() + t.slice(1)
+  const tete = morceaux.slice(0, -1).map((t, i) => (i ? minuscule(t) : t)).join(', ')
+  return `${tete} et ${minuscule(morceaux[morceaux.length - 1])}`
+}
 // « 19:30 » → « 19H30 », « 20:00 » → « 20H » (usage des affiches existantes).
 export function heureAffiche(hhmm) {
   const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || '')
@@ -58,7 +76,7 @@ export const MODELES_AFFICHES = [
       {
         cle: 'date',
         libelle: 'Date',
-        valeur: ({ date }) => dateEnToutesLettres(date),
+        valeur: ({ dates }) => datesEnToutesLettres(dates),
         x: 47, // bord gauche de l'encre
         haut: 712, // haut de l'encre (majuscules / hampes)
         largeurMax: 1000,
@@ -139,7 +157,7 @@ MODELES_AFFICHES.push({
     {
       cle: 'date',
       libelle: 'Date',
-      valeur: ({ date }) => dateEnToutesLettres(date),
+      valeur: ({ dates }) => datesEnToutesLettres(dates),
       x: 94,
       haut: 700,
       largeurMax: 1000,
@@ -213,8 +231,8 @@ MODELES_AFFICHES.push({
 // proche, DM Sans pour les polices payantes (Garet, TAN Nimbus).
 
 // « Chaque mercredi • 19H30 » ; sans rythme (événement d'un jour) : la date.
-function horaireAffiche({ rythme, date, heure }, { majuscules = false, avecHeure = true } = {}) {
-  const base = rythmeAffiche(rythme) || dateEnToutesLettres(date)
+function horaireAffiche({ rythme, dates, heure }, { majuscules = false, avecHeure = true } = {}) {
+  const base = rythmeAffiche(rythme) || datesEnToutesLettres(dates)
   const h = avecHeure ? heureAffiche(heure) : ''
   const texte = [base, h].filter(Boolean).join(' • ')
   return majuscules ? texte.toUpperCase() : texte
@@ -281,7 +299,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'date',
         libelle: 'Date',
-        valeur: ({ date }) => dateEnToutesLettres(date).toUpperCase(),
+        valeur: ({ dates }) => datesEnToutesLettres(dates).toUpperCase(),
         x: 50,
         base: 210,
         largeurMax: 1350,
@@ -381,10 +399,19 @@ MODELES_AFFICHES.push(
 )
 
 // ── Quatre autres affiches du PowerPoint ─────────────────────────────────
-const NUM_JOUR = iso => { const m = /^\d{4}-\d{2}-(\d{2})$/.exec(iso || ''); return m ? String(Number(m[1])) : '' }
-const jourSemaineMaj = (iso) => dateEnToutesLettres(iso).split(' ')[0].toUpperCase()
-const moisMaj = (iso) => dateEnToutesLettres(iso).split(' ').slice(2).join(' ').toUpperCase()
-const dateCourteMaj = (iso) => (iso && dateEnToutesLettres(iso) ? `${NUM_JOUR(iso)} ${moisMaj(iso)}` : '')
+const SEP_JOURS = ' • '
+const numJour = iso => String(dateObj(iso).getDate())
+const unique = a => [...new Set(a)]
+const jourSemaineMaj = isos => liste(isos).map(d => JOURS[dateObj(d).getDay()].toUpperCase()).join(SEP_JOURS)
+const moisDe = d => MOIS[dateObj(d).getMonth()]
+// « 19 • 20 MARS » ; mois différents : « 31 JANVIER • 1 FÉVRIER ».
+const dateCourteMaj = (isos) => {
+  const ds = liste(isos)
+  if (!ds.length) return ''
+  return ds.map((d, i) => (i < ds.length - 1 && moisDe(d) === moisDe(ds[i + 1]) ? numJour(d) : `${numJour(d)} ${moisDe(d)}`)).join(SEP_JOURS).toUpperCase()
+}
+const NUM_JOUR = isos => liste(isos).map(numJour).join(SEP_JOURS)
+const moisMaj = isos => unique(liste(isos).map(moisDe)).join(SEP_JOURS).toUpperCase()
 
 MODELES_AFFICHES.push(
   {
@@ -398,7 +425,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'jour',
         libelle: 'Jour (dans l\'étiquette en haut)',
-        valeur: ({ date }) => (dateEnToutesLettres(date) ? jourSemaineMaj(date) : ''),
+        valeur: ({ dates }) => jourSemaineMaj(dates),
         x: 209,
         alignement: 'centre',
         haut: 68,
@@ -438,7 +465,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'jour',
         libelle: 'Jour',
-        valeur: ({ date }) => NUM_JOUR(date),
+        valeur: ({ dates }) => NUM_JOUR(dates),
         x: 722,
         alignement: 'centre',
         base: 428,
@@ -451,7 +478,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'mois',
         libelle: 'Mois',
-        valeur: ({ date }) => moisMaj(date),
+        valeur: ({ dates }) => moisMaj(dates),
         x: 728,
         alignement: 'centre',
         base: 538,
@@ -474,7 +501,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'date',
         libelle: 'Date',
-        valeur: ({ date }) => dateCourteMaj(date),
+        valeur: ({ dates }) => dateCourteMaj(dates),
         x: 53,
         base: 833,
         largeurMax: 720,
@@ -508,7 +535,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'date',
         libelle: 'Date',
-        valeur: ({ date }) => dateCourteMaj(date),
+        valeur: ({ dates }) => dateCourteMaj(dates),
         x: 1380,
         alignement: 'centre',
         base: 472,
@@ -537,12 +564,9 @@ MODELES_AFFICHES.push(
 
 // ── Six affiches de plus : rendez-vous réguliers du PowerPoint ───────────
 const ABR_JOURS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.']
-function jourAbrege(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
-  return m ? ABR_JOURS[new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()] : ''
-}
-// « 11 août » : jour et mois en minuscules (date au format AAAA-MM-JJ).
-const jourMois = iso => (dateEnToutesLettres(iso) ? `${NUM_JOUR(iso)} ${dateEnToutesLettres(iso).split(' ').slice(2).join(' ')}` : '')
+const jourAbrege = isos => liste(isos).map(d => ABR_JOURS[dateObj(d).getDay()]).join(SEP_JOURS)
+// « 11 août » : jour et mois en minuscules ; plusieurs jours : « 11 • 12 août ».
+const jourMois = isos => dateCourteMaj(isos).toLowerCase()
 const ROSE_FUNNY = '#FF5D5D'
 
 MODELES_AFFICHES.push(
@@ -557,7 +581,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'horaire',
         libelle: 'Date et heure',
-        valeur: ({ date, heure }) => [jourMois(date), heureAffiche(heure)].filter(Boolean).join(' '),
+        valeur: ({ dates, heure }) => [jourMois(dates), heureAffiche(heure)].filter(Boolean).join(' '),
         x: 798,
         alignement: 'centre',
         base: 481,
@@ -580,7 +604,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'date',
         libelle: 'Date et heure',
-        valeur: ({ date, heure }) => [dateCourteMaj(date), heureAffiche(heure)].filter(Boolean).join(' '),
+        valeur: ({ dates, heure }) => [dateCourteMaj(dates), heureAffiche(heure)].filter(Boolean).join(' '),
         x: 94,
         base: 458,
         largeurMax: 900,
@@ -615,7 +639,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'jour',
         libelle: 'Jour (« DIM. »)',
-        valeur: ({ date }) => jourAbrege(date),
+        valeur: ({ dates }) => jourAbrege(dates),
         x: 245,
         alignement: 'centre',
         base: 690,
@@ -630,7 +654,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'date',
         libelle: 'Date',
-        valeur: ({ date }) => dateCourteMaj(date),
+        valeur: ({ dates }) => dateCourteMaj(dates),
         x: 236,
         alignement: 'centre',
         base: 810,
@@ -655,7 +679,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'jour',
         libelle: 'Jour (« DIM. »)',
-        valeur: ({ date }) => jourAbrege(date),
+        valeur: ({ dates }) => jourAbrege(dates),
         x: 245,
         alignement: 'centre',
         base: 690,
@@ -670,7 +694,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'date',
         libelle: 'Date',
-        valeur: ({ date }) => dateCourteMaj(date),
+        valeur: ({ dates }) => dateCourteMaj(dates),
         x: 236,
         alignement: 'centre',
         base: 810,
@@ -719,7 +743,7 @@ MODELES_AFFICHES.push(
       {
         cle: 'horaire',
         libelle: 'Rythme et heure (dans le bandeau)',
-        valeur: ({ rythme, date, heure }) => [rythmeAffiche(rythme) || dateEnToutesLettres(date), heureAffiche(heure)].filter(Boolean).join(', '),
+        valeur: ({ rythme, dates, heure }) => [rythmeAffiche(rythme) || datesEnToutesLettres(dates), heureAffiche(heure)].filter(Boolean).join(', '),
         x: 825,
         alignement: 'centre',
         base: 716,
@@ -744,8 +768,10 @@ export function modelePourEvenement(titre) {
   return MODELES_AFFICHES.find(m => m.motsCles.some(k => t.includes(k))) || modeleParId('evenement') || MODELES_AFFICHES[0]
 }
 
-export function textesParDefaut(modele, { date, heure, titre, rythme } = {}) {
-  return Object.fromEntries(modele.zones.map(z => [z.cle, z.valeur({ date, heure, titre, rythme })]))
+export function textesParDefaut(modele, { date, dates, heure, titre, rythme } = {}) {
+  // `dates` : tous les jours annoncés (affiche à plusieurs jours) ; sinon le jour de la séance.
+  const jours = liste(dates && dates.length ? dates : [date])
+  return Object.fromEntries(modele.zones.map(z => [z.cle, z.valeur({ date: jours[0] || date, dates: jours, heure, titre, rythme })]))
 }
 
 let policesChargees = null
@@ -902,16 +928,86 @@ function jourIso(date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// ── Réglages d'une affiche automatique ──────────────────────────────
+// Portés par l'adresse de l'image de la fiche, dans la fiche elle-même (le
+// Worker des événements n'a rien à connaître de plus) :
+//   /affiches/modeles/<id>.jpg?r=Chaque+vendredi&j=0,1
+// - `r` : le rythme écrit sur l'affiche, à la place de celui de la fiche
+//   (vide : aucun rythme, la date prend sa place) ;
+// - `j` : les jours annoncés, en décalage par rapport au jour de la séance
+//   (« 0,1 » : ce jour et le lendemain). Pour une affiche qui annonce deux
+//   jours quand l'agenda a une fiche par jour : « 0,1 » sur la fiche du premier
+//   jour, « -1,0 » sur celle du second — les deux affichent les deux jours.
+// Sans réglage, l'adresse reste celle du fond seul (rien ne change).
+export const CHOIX_JOURS = [
+  { valeur: '0', libelle: 'Ce jour seulement' },
+  { valeur: '0,1', libelle: 'Ce jour et le lendemain' },
+  { valeur: '-1,0', libelle: 'La veille et ce jour' },
+  { valeur: '0,1,2', libelle: 'Ce jour et les deux suivants' },
+  { valeur: '-1,0,1', libelle: 'La veille, ce jour et le lendemain' },
+  { valeur: '-2,-1,0', libelle: 'Les deux jours précédents et ce jour' },
+]
+
+function decalagesValides(texte) {
+  const v = String(texte || '').split(',').map(x => x.trim()).filter(x => /^-?\d$/.test(x)).map(Number)
+  return [...new Set(v)].sort((a, b) => a - b).slice(0, 7)
+}
+
+// { rythme: texte | null (automatique), jours: [décalages] ([] : ce jour) }.
+export function reglagesAffiche(url) {
+  let q = null
+  try { q = new URL(String(url || ''), 'https://x.invalid').searchParams } catch { /* adresse illisible : aucun réglage */ }
+  if (!q) return { rythme: null, jours: [] }
+  const jours = decalagesValides(q.get('j'))
+  return { rythme: q.has('r') ? q.get('r').trim().slice(0, 80) : null, jours: jours.length === 1 && jours[0] === 0 ? [] : jours }
+}
+
+// Adresse de l'image pour un modèle et ses réglages (fond seul si aucun).
+export function urlAffiche(modele, { rythme = null, jours = [] } = {}) {
+  const q = new URLSearchParams()
+  if (rythme !== null && rythme !== undefined) q.set('r', String(rythme).trim().slice(0, 80))
+  const j = decalagesValides(Array.isArray(jours) ? jours.join(',') : jours)
+  if (j.length && !(j.length === 1 && j[0] === 0)) q.set('j', j.join(','))
+  const texte = q.toString().replace(/%2C/g, ',')
+  return texte ? `${modele.fond}?${texte}` : modele.fond
+}
+
+function ajouterJours(iso, n) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
+  if (!m) return ''
+  return jourIso(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n))
+}
+
+// Jours annoncés sur l'affiche de la séance du `jour` (AAAA-MM-JJ).
+export function joursAnnonces(jour, jours) {
+  return jours?.length ? jours.map(n => ajouterJours(jour, n)).filter(Boolean) : [jour]
+}
+
+// Textes écrits sur l'affiche de cette séance (réglages de `url` appliqués),
+// ou null si `url` n'est pas un modèle. Sert aussi à reconnaître deux fiches
+// dont l'affiche serait identique (une affiche à deux jours, une fiche par jour).
+export function textesAfficheSeance(url, { date, heure, titre, rythme } = {}) {
+  const modele = modelePourImage(url)
+  if (!modele) return null
+  const jour = jourIso(date)
+  const reg = reglagesAffiche(url)
+  return { modele, textes: textesParDefaut(modele, { date: jour, dates: joursAnnonces(jour, reg.jours), heure, titre, rythme: reg.rythme !== null ? reg.rythme : rythme }) }
+}
+
 const affichesGenerees = new Map()
 // Adresse (blob:) de l'affiche de cette séance, générée une seule fois par
-// modèle + date + heure. Client uniquement.
-export function afficheSeance(modele, { date, heure, titre, rythme } = {}) {
+// modèle + date + heure. `url` : l'adresse de l'image de la fiche, qui porte
+// les réglages (rythme, jours annoncés). Client uniquement.
+export function afficheSeance(modele, { date, heure, titre, rythme, url } = {}) {
   const jour = jourIso(date)
-  const cle = `${modele.id}|${jour}|${heure || ''}|${titre || ''}|${rythme || ''}`
+  const reg = reglagesAffiche(url)
+  const rythmeFinal = reg.rythme !== null ? reg.rythme : rythme
+  const dates = joursAnnonces(jour, reg.jours)
+  const cle = `${modele.id}|${dates.join(',')}|${heure || ''}|${titre || ''}|${rythmeFinal || ''}`
   if (!affichesGenerees.has(cle)) {
     affichesGenerees.set(cle, (async () => {
       const canvas = document.createElement('canvas')
-      await dessinerAffiche(canvas, modele, textesParDefaut(modele, { date: jour, heure, titre, rythme }))
+      await dessinerAffiche(canvas, modele, textesParDefaut(modele, { date: jour, dates, heure, titre, rythme: rythmeFinal }))
       const blob = await new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Affiche impossible'))), 'image/jpeg', 0.88))
       return URL.createObjectURL(blob)
     })().catch((err) => { affichesGenerees.delete(cle); throw err }))

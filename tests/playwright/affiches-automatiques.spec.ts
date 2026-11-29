@@ -57,6 +57,27 @@ test('admin : « Affiche automatique » met le fond du modèle comme image de la
   expect(envoye.image_url).toBe(FOND)
 })
 
+test('admin : rythme modifié et jours annoncés sont portés par l\'adresse de l\'image', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+01:00'))
+  let envoye: any = null
+  await page.route('**/api/church-events**', async (route) => {
+    const req = route.request()
+    if (req.method() === 'PUT') { envoye = req.postDataJSON(); return route.fulfill({ json: { ok: true } }) }
+    return route.fulfill({ json: [SOIREE] })
+  })
+  await loginAsAdmin(page)
+  await page.locator('button[title="Gérer les événements"]').click()
+  await page.locator('.event-row', { hasText: 'Soirée Cieux Ouverts' }).click()
+  await page.getByTestId('event-affiche-auto').click()
+  await page.getByTestId('affiche-auto-rythme').fill('Chaque vendredi')
+  await page.getByTestId('affiche-auto-jours').selectOption('0,1')
+  await page.getByTestId('affiche-auto-utiliser').click()
+  await expect(page.locator('.event-image-controls input[type=url]')).toHaveValue(`${FOND}?r=Chaque+vendredi&j=0,1`)
+  await page.getByRole('button', { name: /Enregistrer/ }).click()
+  await expect.poll(() => envoye).not.toBeNull()
+  expect(envoye.image_url).toBe(`${FOND}?r=Chaque+vendredi&j=0,1`)
+})
+
 test('agenda : chaque séance a sa propre affiche, jamais le fond seul', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+01:00'))
   await page.route('**/api/church-events*', (route) => route.fulfill({ json: [{ ...SOIREE, image_url: FOND }] }))

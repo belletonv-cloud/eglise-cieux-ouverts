@@ -181,6 +181,16 @@ test.describe('utils/diaporama — alignement sur l\'agenda', () => {
     expect(parDefaut.ajoutees.some((s: any) => s.titre === 'Soirée jeunes')).toBe(false)
   })
 
+  test('une affiche à deux jours, une fiche par jour : une seule slide', () => {
+    const base = { start_time: '19:30', status: 'active' }
+    const fiches = [
+      { ...base, id: 901, title: 'Jeûne et prières', start_date: '2026-12-04', image_url: '/affiches/modeles/jeune-et-prieres.jpg?j=0,1' },
+      { ...base, id: 902, title: 'Jeûne et prières (samedi)', start_date: '2026-12-05', image_url: '/affiches/modeles/jeune-et-prieres.jpg?j=-1,0' },
+    ]
+    const { ajoutees } = slidesAgenda(evenements(fiches, '2026-11-29T08:00:00'), [], { aujourdhui: '2026-11-29', jours: 30 })
+    expect(ajoutees.filter((s: any) => s.auto)).toHaveLength(1)
+  })
+
   test('texte sous l\'affiche : champ propre, sinon début du texte alternatif, sinon titre de la fiche', () => {
     expect(legendeDe({ image: '/a', alt: 'Célébration de Noël, dimanche 13 décembre. Les enfants seront mis à l\'honneur !' }))
       .toEqual({ titre: 'Célébration de Noël, dimanche 13 décembre', detail: '' })

@@ -8,7 +8,7 @@
 // jeudi minuit heure française.
 
 import { cleEvenement, libelleRecurrence } from './churchEvents.js'
-import { modelePourImage } from './posterTemplates.js'
+import { modelePourImage, textesAfficheSeance } from './posterTemplates.js'
 
 const FORMAT_JOUR = /^\d{4}-\d{2}-\d{2}$/
 
@@ -198,6 +198,7 @@ export function slidesAgenda(evenements, manuelles, { aujourdhui, jours = 30, ma
   })()
   const affichees = slidesAffichees(manuelles, aujourdhui)
   const vues = new Set()
+  const affichesVues = new Set()
   const ajoutees = []
   const ecartees = []
   for (const evt of evenements || []) {
@@ -233,6 +234,14 @@ export function slidesAgenda(evenements, manuelles, { aujourdhui, jours = 30, ma
       continue
     }
     vues.add(cle)
+    // Une affiche qui annonce deux jours, avec une fiche par jour (« 0,1 » et
+    // « -1,0 ») : les deux écrivent les mêmes textes, une seule slide suffit.
+    if (auto) {
+      const a = textesAfficheSeance(image, { date: jour, heure: evt.heure, titre: evt.titre, rythme: libelleRecurrence(evt) || '' })
+      const signature = a ? `${a.modele.id}|${JSON.stringify(a.textes)}` : ''
+      if (signature && affichesVues.has(signature)) continue
+      if (signature) affichesVues.add(signature)
+    }
     const heure = heureLisible(minutesHeure(evt.heure))
     ajoutees.push({
       agenda: true,

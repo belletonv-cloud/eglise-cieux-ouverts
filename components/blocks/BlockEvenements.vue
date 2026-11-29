@@ -124,7 +124,7 @@ watch(liste, (evts) => {
     const modele = evt.images?.length ? modelePourImage(evt.images[0]) : null
     const cle = modele && cleAffiche(evt)
     if (!modele || affiches.value[cle]) continue
-    afficheSeance(modele, { date: evt.date, heure: evt.heure, titre: evt.titre, rythme: libelleRecurrence(evt) || '' })
+    afficheSeance(modele, { date: evt.date, heure: evt.heure, titre: evt.titre, rythme: libelleRecurrence(evt) || '', url: evt.images[0] })
       .then((url) => { affiches.value = { ...affiches.value, [cle]: url } })
       .catch(() => {})
   }
