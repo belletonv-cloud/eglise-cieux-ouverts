@@ -20,7 +20,6 @@ test.describe('Sidebar consistency — All editable fields work', () => {
     'bienvenue': [
       { schemaKey: 'title', fieldLabel: /^Titre$/ },
       { schemaKey: 'subtitle', fieldLabel: /^Sous-titre$/ },
-      { schemaKey: 'backgroundColor', fieldLabel: /^Fond$/ },
       { schemaKey: 'textColor', fieldLabel: /^Couleur texte$/ },
     ],
     'contact': [
@@ -38,7 +37,7 @@ test.describe('Sidebar consistency — All editable fields work', () => {
       { schemaKey: 'quote', fieldLabel: /^Citation$/ },
     ],
     'richText': [
-      { schemaKey: 'content', fieldLabel: /^Contenu HTML$/ },
+      { schemaKey: 'content', fieldLabel: /^Contenu$/ },
     ],
     'spacer': [
       { schemaKey: 'height', fieldLabel: /^Hauteur/ },
@@ -154,8 +153,10 @@ test.describe('Sidebar consistency — All editable fields work', () => {
       await page.goto('/?admin=true')
       await page.waitForSelector('.admin-toolbar', { timeout: 10000 })
 
-      const wrapper = page.locator('.block-wrapper').first()
-      await wrapper.click()
+      // Bloc Bienvenue : le Hero n'expose plus de couleur tant que ni l'overlay
+      // ni le texte principal ne sont activés (réglages sans effet masqués).
+      const wrapper = page.locator('.block-wrapper[data-block-type="bienvenue"]').first()
+      await wrapper.click({ force: true })
       await page.waitForTimeout(300)
 
       // Vérifier qu'il y a au moins un color picker (la plupart des blocs en ont)
@@ -219,7 +220,7 @@ test.describe('Sidebar consistency — All editable fields work', () => {
       await heroWrapper.click()
       await page.waitForTimeout(300)
 
-      await expect(page.locator('.array-add-btn', { hasText: '+ Texte HTML' })).toBeVisible()
+      await expect(page.locator('.array-add-btn', { hasText: '+ Texte mis en forme' })).toBeVisible()
     })
 
     test('stats and quote blocks have animation field and apply it', async ({ page }) => {

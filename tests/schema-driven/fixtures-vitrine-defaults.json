@@ -55,7 +55,7 @@
   "rejoins": {
     "title": "Rejoins-nous",
     "subtitle": "Chaque dimanche",
-    "location": "dans votre ville",
+    "location": "à Morlaix",
     "horaires": [
       {
         "heure": "9h30",
@@ -66,6 +66,7 @@
         "label": "Célébration"
       }
     ],
+    "horairesPosition": "dessous",
     "backgroundGradient": "linear-gradient(to bottom, #064886 0%, #e58b8b 100%)"
   },
   "aspirations": {
@@ -90,6 +91,26 @@
     "textColor": "#ffffff",
     "showQuestions": true,
     "showSocials": true,
+    "labelPrenom": "Prénom",
+    "labelNom": "Nom de famille",
+    "labelVille": "Ville",
+    "labelEmail": "Email",
+    "labelMessage": "Ton message",
+    "showVille": true,
+    "showNewsletter": true,
+    "newsletterText": "Oui, je souhaite m'abonner à la newsletter.",
+    "submitText": "C'est parti !",
+    "successText": "Message envoyé, à bientôt !",
+    "requiredNote": "Les champs marqués d'un * sont obligatoires.",
+    "question1": "Tu as une question ?",
+    "question2": "Tu désires parler à un pasteur ?",
+    "question3": "Tu souhaites recevoir notre newsletter ?",
+    "sendingText": "Envoi...",
+    "errorRequiredText": "Merci de renseigner les champs obligatoires.",
+    "errorEmailText": "Merci de saisir une adresse email valide.",
+    "errorShortText": "Ton message est un peu trop court.",
+    "mapTitle": "Carte — Église Cieux Ouverts Morlaix",
+    "mapButtonText": "Afficher la carte",
     "animation": "fadeIn"
   },
   "nousRejoindre": {
@@ -170,6 +191,12 @@
         "places": 2
       }
     ],
+    "placesText": "{nombre} place{s} à pourvoir",
+    "applyText": "Je postule !",
+    "sendingText": "Envoi…",
+    "appliedText": "Candidature envoyée ✓",
+    "successText": "Candidature envoyée ! L'équipe te répondra bientôt.",
+    "errorText": "Impossible d'envoyer la candidature (déjà postulé ?).",
     "backgroundColor": "#ffffff",
     "textColor": "#064886",
     "animation": "fadeIn"
@@ -245,6 +272,273 @@
     "author": "",
     "backgroundColor": "#f8f9fa",
     "textColor": "#064886",
+    "animation": "fadeIn"
+  },
+  "bandeau": {
+    "text": "Découvrez nos prochains événements\nParcours Alpha : inscriptions ouvertes",
+    "link": "/event-list",
+    "separator": "✦",
+    "speed": 30,
+    "pauseOnHover": true,
+    "backgroundColor": "#064886",
+    "textColor": "#ffffff"
+  },
+  "diaporama": {
+    "title": "",
+    "items": [
+      {
+        "image": "/images/slides/soiree-cieux-ouverts-2026-11-27.jpg",
+        "alt": "Soirée Cieux Ouverts : louange, prières, adoration. Vendredi 27 novembre, 19 h 30.",
+        "link": "/agenda",
+        "fin": "2026-11-27"
+      },
+      {
+        "image": "/images/slides/noel-2026-12-13.jpg",
+        "alt": "Célébration de Noël, dimanche 13 décembre. Les enfants seront mis à l'honneur !",
+        "link": "/agenda",
+        "fin": "2026-12-13"
+      },
+      {
+        "image": "/images/slides/librairie-ephemere.jpg",
+        "alt": "Librairie éphémère, dès aujourd'hui et jusqu'à début janvier : livres chrétiens pour les enfants, pour les femmes, Bibles, romans et ouvrages pour tous.",
+        "link": "",
+        "fin": "2027-01-10"
+      },
+      {
+        "image": "/images/slides/ecole-du-disciple-janvier.jpg",
+        "alt": "École du disciple, nouvelle session en janvier. Le mardi de 19 h 30 à 21 h 30.",
+        "link": "/agenda",
+        "fin": "2027-01-31"
+      },
+      {
+        "image": "/images/slides/baptemes-2027-01-10.jpg",
+        "alt": "Baptêmes le dimanche 10 janvier 2027, suivis d'un buffet.",
+        "link": "/agenda",
+        "fin": "2027-01-10"
+      }
+    ],
+    "interval": 6,
+    "regionLabel": "À l'affiche",
+    "prevLabel": "Affiche précédente",
+    "nextLabel": "Affiche suivante",
+    "pauseLabel": "Mettre le diaporama en pause",
+    "playLabel": "Relancer le diaporama",
+    "slideLabel": "Affiche",
+    "agenda": true,
+    "agendaJours": 30,
+    "agendaHebdo": true,
+    "legendes": true,
+    "legendeFond": "#06182b",
+    "legendeCouleur": "#ffffff",
+    "largeurMax": 900,
+    "backgroundColor": "#0b2440",
+    "textColor": "#ffffff",
+    "animation": "none"
+  },
+  "inscriptionAlpha": {
+    "title": "S'inscrire au Parcours Alpha",
+    "intro": "Gratuit, sans engagement, sans aucune pression. Laisse-nous tes coordonnées : nous te recontactons avec les informations pratiques avant la première soirée.",
+    "parcours": "Prochain parcours Alpha",
+    "capacity": 0,
+    "fullText": "Désolé, ce parcours est complet. Contacte-nous pour être prévenu du prochain.",
+    "showAddress": true,
+    "labelPrenom": "Prénom",
+    "labelNom": "Nom",
+    "labelEmail": "E-mail",
+    "labelTelephone": "Téléphone",
+    "labelAdresse": "Adresse postale (facultatif)",
+    "showMessage": true,
+    "labelMessage": "Un mot pour nous (facultatif)",
+    "consentText": "J'accepte que mes coordonnées soient utilisées pour organiser le parcours. Elles sont conservées jusqu'à la fin du parcours, puis supprimées sous trois mois.",
+    "submitText": "Je m'inscris",
+    "successText": "Merci, ton inscription est bien enregistrée. Nous te recontactons très vite.",
+    "placesText": "Plus que {restant} place{s} sur {total}",
+    "fullBadgeText": "Complet",
+    "sendingText": "Envoi…",
+    "errorRequiredText": "Merci de renseigner les champs obligatoires.",
+    "errorEmailText": "Merci de saisir une adresse e-mail valide.",
+    "errorPhoneText": "Merci de saisir un numéro de téléphone valide.",
+    "errorConsentText": "Merci de cocher la case d'accord pour l'utilisation de tes coordonnées.",
+    "backgroundColor": "#ffffff",
+    "textColor": "#1a1a2e",
+    "animation": "fadeIn"
+  },
+  "evenements": {
+    "title": "Prochains événements",
+    "subtitle": "",
+    "filter": "tous",
+    "maxItems": 6,
+    "emptyText": "Aucun événement à venir pour le moment. Revenez bientôt !",
+    "showAgendaLink": true,
+    "agendaLinkText": "Voir tout l'agenda",
+    "bookText": "🎟️ Réserver",
+    "moreText": "En savoir plus",
+    "regularText": "Rendez-vous régulier",
+    "errorText": "Les événements n'ont pas pu être chargés. Réessayez dans un instant.",
+    "backgroundColor": "#ffffff",
+    "textColor": "#064886",
+    "animation": "fadeIn"
+  },
+  "sectionTitle": {
+    "title": "Titre de la section",
+    "subtitle": "",
+    "align": "center",
+    "showDivider": true,
+    "dividerColor": "",
+    "backgroundColor": "#ffffff",
+    "textColor": "#064886",
+    "animation": "fadeIn"
+  },
+  "callToAction": {
+    "title": "Envie d'en savoir plus ?",
+    "text": "",
+    "primaryLabel": "Nous contacter",
+    "primaryLink": "/contact",
+    "secondaryLabel": "",
+    "secondaryLink": "",
+    "backgroundColor": "#064886",
+    "textColor": "#ffffff",
+    "buttonColor": "#d97777",
+    "buttonTextColor": "#ffffff",
+    "animation": "fadeIn"
+  },
+  "infosPratiques": {
+    "title": "Infos pratiques",
+    "subtitle": "",
+    "items": [
+      {
+        "icon": "⛪",
+        "label": "Culte",
+        "text": "Chaque dimanche à 10h"
+      },
+      {
+        "icon": "📍",
+        "label": "Adresse",
+        "text": "2 rue Jean Monnet\n29600 Morlaix"
+      }
+    ],
+    "buttonLabel": "",
+    "buttonLink": "",
+    "backgroundColor": "#f4f8fc",
+    "textColor": "#064886",
+    "cardColor": "#ffffff",
+    "buttonColor": "#064886",
+    "buttonTextColor": "#ffffff",
+    "animation": "fadeIn"
+  },
+  "temoignages": {
+    "title": "Ils témoignent",
+    "items": [
+      {
+        "quote": "Écris ici le témoignage d'une personne de l'église.",
+        "name": "Prénom",
+        "role": "",
+        "photo": ""
+      }
+    ],
+    "prevLabel": "Témoignage précédent",
+    "nextLabel": "Témoignage suivant",
+    "slideLabel": "Témoignage",
+    "backgroundColor": "#f4f8fc",
+    "textColor": "#064886",
+    "cardColor": "#ffffff",
+    "animation": "fadeIn"
+  },
+  "colonnes": {
+    "title": "",
+    "subtitle": "",
+    "columns": 2,
+    "items": [
+      {
+        "image": "",
+        "title": "Première colonne",
+        "text": "Écris ici le texte de la première colonne.",
+        "linkLabel": "",
+        "link": ""
+      },
+      {
+        "image": "",
+        "title": "Deuxième colonne",
+        "text": "Écris ici le texte de la deuxième colonne.",
+        "linkLabel": "",
+        "link": ""
+      }
+    ],
+    "backgroundColor": "#ffffff",
+    "textColor": "#064886",
+    "buttonColor": "#064886",
+    "animation": "fadeIn"
+  },
+  "compteARebours": {
+    "title": "Plus que quelques jours…",
+    "subtitle": "",
+    "targetDate": "2026-12-25 10:00",
+    "showSeconds": true,
+    "doneText": "C'est maintenant !",
+    "daysLabel": "Jours",
+    "hoursLabel": "Heures",
+    "minutesLabel": "Minutes",
+    "secondsLabel": "Secondes",
+    "buttonLabel": "",
+    "buttonLink": "",
+    "backgroundColor": "#064886",
+    "textColor": "#ffffff",
+    "cardColor": "rgba(255, 255, 255, 0.14)",
+    "buttonColor": "#d97777",
+    "buttonTextColor": "#ffffff",
+    "animation": "fadeIn"
+  },
+  "don": {
+    "icon": "💙",
+    "title": "Soutenir l'église",
+    "text": "Votre générosité permet à l'église de vivre et d'accueillir chacun. Merci !",
+    "note": "",
+    "buttonLabel": "Faire un don",
+    "buttonLink": "/dons",
+    "backgroundColor": "#fdf2f2",
+    "textColor": "#064886",
+    "buttonColor": "#d97777",
+    "buttonTextColor": "#ffffff",
+    "animation": "fadeIn"
+  },
+  "virement": {
+    "title": "Faire un don par virement",
+    "intro": "Vous pouvez soutenir l'église par un virement ponctuel ou permanent depuis votre banque, avec les coordonnées ci-dessous.",
+    "holderLabel": "Titulaire du compte",
+    "holder": "EGLISE CIEUX OUVERTS",
+    "ibanLabel": "IBAN",
+    "iban": "FR73 3000 2058 3500 0007 0681 D82",
+    "bicLabel": "BIC",
+    "bic": "CRLYFRPPXXX",
+    "bankLabel": "Banque",
+    "bank": "LCL – Le Crédit Lyonnais, Morlaix",
+    "note": "Merci de tout cœur pour votre générosité !",
+    "copyLabel": "Copier",
+    "copiedLabel": "Copié !",
+    "backgroundColor": "#f4f8fc",
+    "textColor": "#064886",
+    "cardColor": "#ffffff",
+    "buttonColor": "#064886",
+    "buttonTextColor": "#ffffff",
+    "animation": "fadeIn"
+  },
+  "audio": {
+    "title": "Écouter les messages",
+    "subtitle": "",
+    "items": [
+      {
+        "title": "Titre du message",
+        "speaker": "",
+        "date": "",
+        "description": "",
+        "audioUrl": ""
+      }
+    ],
+    "emptyText": "L'enregistrement sera bientôt disponible.",
+    "downloadText": "Télécharger",
+    "backgroundColor": "#ffffff",
+    "textColor": "#064886",
+    "cardColor": "#f4f8fc",
     "animation": "fadeIn"
   },
   "footer": {

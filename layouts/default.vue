@@ -19,10 +19,14 @@
 
             <!-- Desktop: inline rendering (blocks editable) -->
             <div v-if="previewDevice === 'desktop' || isInnerPreview" class="page-shell" :class="deviceClass">
+                <a v-if="!isAdminMode" href="#contenu" class="skip-link" @click.prevent="allerAuContenu">Aller au contenu</a>
                 <SiteHeader />
-                <main class="site-main">
+                <main id="contenu" class="site-main" tabindex="-1">
                     <slot />
                 </main>
+                <ClientOnly>
+                    <InstallAppBanner v-if="!isAdminMode && !isInnerPreview" />
+                </ClientOnly>
                 <div
                     class="footer-editable-wrap"
                     :class="{ 'admin-selected': editingFooter }"
@@ -55,10 +59,51 @@
 import { provide, ref, onMounted, onUnmounted, computed, watch, nextTick } from "vue";
 import BlockFooter from "~/components/blocks/BlockFooter.vue";
 
+function allerAuContenu() {
+    const main = document.getElementById("contenu");
+    if (!main) return;
+    main.focus({ preventScroll: true });
+    main.scrollIntoView({ behavior: "auto", block: "start" });
+}
+
 useSeoMeta({
     ogSiteName: "Église Cieux Ouverts — Morlaix",
     ogLocale: "fr_FR",
     ogType: "website",
+});
+
+// Données structurées (schema.org « Church ») : permet aux moteurs de
+// recherche d'afficher nom, adresse, horaires et réseaux de l'église.
+const { socialLinks: reseauxSociaux } = useSiteSettings();
+const siteUrl = String(useRuntimeConfig().public.SITE_URL || "").replace(/\/+$/, "");
+useHead({
+    script: [
+        {
+            type: "application/ld+json",
+            key: "ld-church",
+            innerHTML: computed(() =>
+                JSON.stringify({
+                    "@context": "https://schema.org",
+                    "@type": "Church",
+                    name: "Église Cieux Ouverts",
+                    url: siteUrl,
+                    image: `${siteUrl}/images/activites-celebration.jpg`,
+                    telephone: "+33620705496",
+                    address: {
+                        "@type": "PostalAddress",
+                        streetAddress: "2 rue Jean Monnet",
+                        postalCode: "29600",
+                        addressLocality: "Morlaix",
+                        addressCountry: "FR",
+                    },
+                    openingHoursSpecification: [
+                        { "@type": "OpeningHoursSpecification", dayOfWeek: "Sunday", opens: "09:30", closes: "12:00" },
+                    ],
+                    sameAs: (reseauxSociaux.value || []).map((l) => l.url).filter(Boolean),
+                }),
+            ),
+        },
+    ],
 });
 
 const {
@@ -178,7 +223,7 @@ const previewIframeSrc = computed(() => {
 
 const deviceWidth = computed(() => {
     if (previewDevice.value === "mobile") return "375"
-    if (previewDevice.value === "tablet") return "768"
+    if (previewDevice.value === "tablet") return "820"
     return ""
 })
 
@@ -357,6 +402,12 @@ onMounted(() => {
         }
         document.addEventListener('click', onPreviewLinkClick, true)
         onUnmounted(() => document.removeEventListener('click', onPreviewLinkClick, true))
+        // L'aperçu appareil est dans l'admin : pas de zoom au pincement non plus
+        // (l'iframe a son propre document, le blocage du parent ne l'atteint pas).
+        function bloquerPincementApercu(e) { e.preventDefault() }
+        document.documentElement.style.touchAction = 'pan-x pan-y'
+        document.addEventListener('gesturestart', bloquerPincementApercu)
+        onUnmounted(() => document.removeEventListener('gesturestart', bloquerPincementApercu))
     }
     if (["mobile", "tablet", "desktop"].includes(route.query.device)) {
         previewDevice.value = route.query.device;
@@ -439,7 +490,7 @@ function onFooterClick(e) {
     min-height: 0;
 }
 .admin-preview-frame.preview-tablet {
-    max-width: 768px;
+    max-width: 820px;
     box-shadow: 0 0 0 1px #ddd, 0 4px 24px rgba(0,0,0,0.1);
     border-radius: 12px;
     overflow: hidden;
@@ -463,6 +514,14 @@ function onFooterClick(e) {
 #app-root.is-inner-preview .admin-sidebar,
 #app-root.is-inner-preview .admin-toolbar {
     display: none !important;
+}
+/* Sur téléphone, l'iframe « tablette » (820 px) est réduite pour tenir dans
+   l'écran (≈ 350 px) ; la hauteur est agrandie pour compenser. */
+@media (max-width: 768px) {
+    .device-iframe.preview-tablet {
+        zoom: 0.43;
+        height: calc((100vh - 48px - 12px) / 0.43);
+    }
 }
 .device-iframe {
     width: 100%;

@@ -452,7 +452,7 @@ test.describe('6. Responsive device preview', () => {
     await expect(page.locator('.device-btn')).toHaveCount(3)
   })
 
-  test('tablet preview shows iframe at 768px', async ({ page }) => {
+  test('tablet preview shows iframe at 820px', async ({ page }) => {
     await page.goto('/?admin=true')
     await page.waitForTimeout(2000)
     await page.locator('.device-btn').nth(1).click()
@@ -460,7 +460,7 @@ test.describe('6. Responsive device preview', () => {
     const iframe = page.locator('.device-iframe')
     await expect(iframe).toBeVisible()
     const width = await iframe.evaluate(el => el.style.width)
-    expect(width).toBe('768px')
+    expect(width).toBe('820px')
   })
 
   test('mobile preview shows iframe at 375px', async ({ page }) => {
@@ -673,6 +673,10 @@ test.describe('10. Extreme responsive', () => {
     if (await firstBlock.isVisible()) {
       await firstBlock.click()
       await page.waitForTimeout(300)
+      // Sur téléphone, sélectionner un bloc n'ouvre plus le panneau : une
+      // pastille « ✎ Modifier : … » l'ouvre explicitement (AdminToolbar.vue).
+      const pastille = page.locator('.admin-pastille-ouvrir')
+      if (await pastille.isVisible()) await pastille.click()
       const sidebarWidth = await page.locator('.admin-sidebar').evaluate(
         el => el.getBoundingClientRect().width
       )
@@ -1026,7 +1030,9 @@ test.describe('17. Focus order (Tab and Shift+Tab)', () => {
       if (!el) return false
       if (el.matches && el.matches('.site-header')) return true
       if (el.matches && el.matches('nav a')) return true
-      // Le premier focusable légitime est le lien logo (marque) dans le header.
+      // Le tout premier focusable est le lien d'évitement « Aller au contenu »
+      // (RGAA 12.7), puis le lien logo (marque) dans le header.
+      if (el.matches && el.matches('.skip-link')) return true
       if (el.closest && el.closest('header, .site-header')) return true
       return false
     })
@@ -1072,7 +1078,7 @@ test.describe('17. Focus order (Tab and Shift+Tab)', () => {
       // boucle…). On vérifie ici que le focus reste sur un élément focusable ;
       // le vrai contrat (Tab avance / Shift+Tab recule) est validé via la
       // séquence observée `seen` ci-dessous.
-      expect(active.tag).toMatch(/^(A|BUTTON|INPUT|SELECT|TEXTAREA|DIV)$/)
+      expect(active.tag).toMatch(/^(A|BUTTON|INPUT|SELECT|TEXTAREA|DIV|LABEL)$/)
     }
 
     // Now test Shift+Tab goes backwards by 1 step

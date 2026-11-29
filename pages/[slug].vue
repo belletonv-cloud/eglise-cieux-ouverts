@@ -1,8 +1,9 @@
 <template>
-  <PageRenderer :blocks="blocks" />
+  <PageRenderer :blocks="blocks" :page-title="slug ? slug.charAt(0).toUpperCase() + slug.slice(1) : ''" />
 </template>
 
 <script setup>
+import { lirePageApi } from '~/utils/pageApiCache.js'
 import { normalizePageBlocks } from '~/utils/blockTypes.js'
 
 const route = useRoute()
@@ -11,7 +12,7 @@ const slug = computed(() => {
   return Array.isArray(s) ? s[0] : s || ''
 })
 
-useSeoMeta({
+usePageSeo({
   title: computed(() => `${slug.value.charAt(0).toUpperCase() + slug.value.slice(1)} — Église Cieux Ouverts Morlaix`),
 })
 
@@ -29,9 +30,10 @@ const { isAdminMode, enterAdmin, localBlocks, localBlocksPage } = useAdmin()
 // contenu. Voir `contenuNonCharge` dans useAdmin.js.
 const { data: pageData } = await useAsyncData(`page-${slug.value}-blocks`, async () => {
   try {
-    const data = await $fetch(`/api/pages/${slug.value}`)
+    const data = await lirePageApi(`/api/pages/${slug.value}`, { sansCache: isAdminMode.value })
     return {
       exists: data?.exists !== false,
+      redirectTo: data?.redirectTo || '',
       blocks: data?.blocks?.length ? normalizePageBlocks(slug.value, data.blocks) : [],
       echecLecture: false,
     }
@@ -39,6 +41,12 @@ const { data: pageData } = await useAsyncData(`page-${slug.value}-blocks`, async
     return { exists: true, blocks: [], echecLecture: true }
   }
 })
+
+// Page de dons déplacée (ou ancienne adresse) : redirection définitive vers la
+// nouvelle adresse, pour que les anciens liens et moteurs de recherche suivent.
+if (pageData.value?.redirectTo) {
+  await navigateTo(pageData.value.redirectTo, { redirectCode: 301 })
+}
 
 if (pageData.value?.exists === false) {
   throw createError({ statusCode: 404, statusMessage: 'Page introuvable' })

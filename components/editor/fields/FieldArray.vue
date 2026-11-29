@@ -21,7 +21,7 @@
           <button
             class="array-item-del"
             @click="removeItem(idx)"
-            aria-label="Supprimer l'élément {{ idx + 1 }}"
+            :aria-label="`Supprimer l'élément ${idx + 1}`"
           >✕</button>
         </div>
         <template v-if="isPrimitiveMode">
@@ -61,6 +61,19 @@
               :placeholder="sub.placeholder || sub.label"
               :value="item[sub.key]"
               @input="updateItem(idx, sub.key, ($event.target as HTMLInputElement).value)"
+            />
+            <input
+              v-else-if="sub.type === 'date'"
+              type="date"
+              class="field-input"
+              :value="item[sub.key] || ''"
+              @change="updateItem(idx, sub.key, ($event.target as HTMLInputElement).value)"
+            />
+            <FieldImage
+              v-else-if="sub.type === 'image'"
+              :value="item[sub.key]"
+              :field="sub"
+              @change="updateItem(idx, sub.key, $event)"
             />
             <textarea
               v-else-if="sub.type === 'textarea'"
@@ -107,6 +120,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
+import FieldImage from './FieldImage.vue'
 
 const props = defineProps<{ value: any; field: any }>()
 const emit = defineEmits<{ change: [value: any[]] }>()

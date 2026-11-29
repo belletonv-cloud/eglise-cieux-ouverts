@@ -1,5 +1,6 @@
 <template>
   <section
+    ref="rootEl"
     class="block-contact"
     :style="{ background: backgroundGradient, color: textColor || '#ffffff' }"
     :class="[visibilityClasses, { 'page-mode': isClassicPageContact }]"
@@ -19,62 +20,56 @@
         <div class="contact-page-card">
           <div class="contact-page-card-inner">
             <div class="contact-page-form-col">
-              <form class="contact-page-form" @submit.prevent="submitForm">
+              <form id="formulaire-contact" class="contact-page-form" action="/api/contact" method="post" @submit.prevent="submitForm">
+                <p v-if="requiredNote" class="contact-required-note" data-field-key="requiredNote" :style="fieldFontStyle(fieldFonts, 'requiredNote', fieldFontSizes)">{{ requiredNote }}</p>
                 <div class="contact-page-row">
                   <label class="contact-page-field">
-                    <span>Prénom *</span>
-                    <input v-model="form.prenom" type="text" autocomplete="given-name" maxlength="80" :disabled="isFormDisabled" required />
+                    <span>{{ labelPrenom }} *</span>
+                    <input v-model="form.prenom" name="prenom" data-champ="prenom" :aria-invalid="invalide('prenom') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" type="text" autocomplete="given-name" maxlength="80" :disabled="isFormDisabled" required />
                   </label>
                   <label class="contact-page-field">
-                    <span>Nom de famille *</span>
-                    <input v-model="form.nom" type="text" autocomplete="family-name" maxlength="80" :disabled="isFormDisabled" required />
+                    <span>{{ labelNom }} *</span>
+                    <input v-model="form.nom" name="nom" data-champ="nom" :aria-invalid="invalide('nom') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" type="text" autocomplete="family-name" maxlength="80" :disabled="isFormDisabled" required />
                   </label>
                 </div>
 
-                <label class="contact-page-field">
-                  <span>Ville</span>
-                  <input v-model="form.ville" type="text" autocomplete="address-level2" maxlength="120" :disabled="isFormDisabled" />
+                <label v-if="showVille" class="contact-page-field">
+                  <span>{{ labelVille }}</span>
+                  <input v-model="form.ville" name="ville" type="text" autocomplete="address-level2" maxlength="120" :disabled="isFormDisabled" />
                 </label>
 
                 <label class="contact-page-field">
-                  <span>Email *</span>
-                  <input v-model="form.email" type="email" autocomplete="email" maxlength="180" :disabled="isFormDisabled" required />
+                  <span>{{ labelEmail }} *</span>
+                  <input v-model="form.email" name="email" data-champ="email" :aria-invalid="invalide('email') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" type="email" autocomplete="email" maxlength="180" :disabled="isFormDisabled" required />
                 </label>
 
                 <label class="contact-page-field">
-                  <span>Ton message *</span>
-                  <textarea v-model="form.message" maxlength="4000" :disabled="isFormDisabled" required rows="6"></textarea>
+                  <span>{{ labelMessage }} *</span>
+                  <textarea v-model="form.message" name="message" data-champ="message" :aria-invalid="invalide('message') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" maxlength="4000" :disabled="isFormDisabled" required rows="6"></textarea>
                 </label>
 
-                <input v-model="form.website" type="text" class="contact-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+                <input v-model="form.website" name="website" type="text" class="contact-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+                <ChampsEnvoiSansJs formulaire="contact" :ouvert="ouvertSansJs" />
 
-                <label class="contact-page-checkbox">
-                  <input type="checkbox" v-model="form.newsletter" :disabled="isFormDisabled" />
-                  <span>Oui, je souhaite m'abonner à la newsletter.</span>
+                <label v-if="showNewsletter" class="contact-page-checkbox">
+                  <input type="checkbox" v-model="form.newsletter" name="newsletter" value="1" :disabled="isFormDisabled" />
+                  <span>{{ newsletterText }}</span>
                 </label>
 
                 <p class="editor-msg" v-if="isEditor">Le formulaire est désactivé dans l'admin. Teste-le sur le site public.</p>
-                <p class="success-msg" v-if="submitted">Message envoyé, à bientôt !</p>
-                <p class="error-msg" v-if="errorMessage">{{ errorMessage }}</p>
+                <p class="success-msg" v-if="submitted" role="status">{{ successText }}</p>
+                <p class="error-msg" v-if="errorMessage" :id="'contact-erreur-' + uid" role="alert">{{ errorMessage }}</p>
 
                 <div class="contact-page-submit">
                   <button type="submit" class="contact-page-btn" :disabled="isFormDisabled">
-                    {{ sending ? 'Envoi...' : "C'est parti !" }}
+                    {{ sending ? sendingText : submitText }}
                   </button>
                 </div>
               </form>
             </div>
 
             <div class="contact-page-map-col">
-              <iframe
-                :src="mapEmbedUrl"
-                title="Carte — Eglise Cieux Ouverts Morlaix"
-                width="100%"
-                height="100%"
-                style="border:0;min-height:420px;"
-                loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"
-              ></iframe>
+              <MapFacade :src="mapEmbedUrl" :title="mapTitle" :button-text="mapButtonText" min-height="420px" />
             </div>
           </div>
         </div>
@@ -87,7 +82,7 @@
       <div class="contact-wrap">
         <div class="contact-left">
           <img v-if="image" :src="image" alt="" class="contact-phone" data-field-key="image" loading="lazy" />
-          <div v-else-if="!imagePromoted" class="contact-phone-placeholder"></div>
+          <div v-else-if="!imagePromoted && isEditor" class="contact-phone-placeholder"></div>
 
           <div class="contact-socials" v-if="showSocials">
             <SocialLinks :links="socialLinks" :size="22" />
@@ -96,28 +91,32 @@
 
         <div class="contact-right">
           <div class="contact-questions">
-            <p v-if="showQuestions !== false">Tu as une question ?</p>
-            <p v-if="showQuestions !== false">Tu désires parler à un pasteur ?</p>
-            <p v-if="showQuestions !== false">Tu souhaites recevoir notre newsletter ?</p>
+            <template v-if="showQuestions !== false">
+              <p v-if="question1" data-field-key="question1" :style="fieldFontStyle(fieldFonts, 'question1', fieldFontSizes)">{{ question1 }}</p>
+              <p v-if="question2" data-field-key="question2" :style="fieldFontStyle(fieldFonts, 'question2', fieldFontSizes)">{{ question2 }}</p>
+              <p v-if="question3" data-field-key="question3" :style="fieldFontStyle(fieldFonts, 'question3', fieldFontSizes)">{{ question3 }}</p>
+            </template>
           </div>
-          <form class="contact-form" @submit.prevent="submitForm">
+          <form id="formulaire-contact" class="contact-form" action="/api/contact" method="post" @submit.prevent="submitForm">
+            <p v-if="requiredNote" class="contact-required-note" data-field-key="requiredNote" :style="fieldFontStyle(fieldFonts, 'requiredNote', fieldFontSizes)">{{ requiredNote }}</p>
             <div class="form-row">
-              <input v-model="form.prenom" type="text" placeholder="Prénom *" autocomplete="given-name" maxlength="80" :disabled="isFormDisabled" required />
-              <input v-model="form.nom" type="text" placeholder="Nom de famille *" autocomplete="family-name" maxlength="80" :disabled="isFormDisabled" required />
+              <input v-model="form.prenom" name="prenom" data-champ="prenom" :aria-invalid="invalide('prenom') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" type="text" :placeholder="`${labelPrenom} *`" :aria-label="labelPrenom" autocomplete="given-name" maxlength="80" :disabled="isFormDisabled" required />
+              <input v-model="form.nom" name="nom" data-champ="nom" :aria-invalid="invalide('nom') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" type="text" :placeholder="`${labelNom} *`" :aria-label="labelNom" autocomplete="family-name" maxlength="80" :disabled="isFormDisabled" required />
             </div>
-            <input v-model="form.ville" type="text" placeholder="Ville" autocomplete="address-level2" maxlength="120" :disabled="isFormDisabled" />
-            <input v-model="form.email" type="email" placeholder="Email *" autocomplete="email" maxlength="180" :disabled="isFormDisabled" required />
-            <textarea v-model="form.message" placeholder="Ton Message *" maxlength="4000" :disabled="isFormDisabled" required rows="5"></textarea>
-            <input v-model="form.website" type="text" class="contact-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
-            <label class="checkbox-label">
-              <input type="checkbox" v-model="form.newsletter" :disabled="isFormDisabled" />
-              Oui, je souhaite m'abonner à la Newsletter.
+            <input v-if="showVille" v-model="form.ville" name="ville" type="text" :placeholder="labelVille" :aria-label="labelVille" autocomplete="address-level2" maxlength="120" :disabled="isFormDisabled" />
+            <input v-model="form.email" name="email" data-champ="email" :aria-invalid="invalide('email') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" type="email" :placeholder="`${labelEmail} *`" :aria-label="labelEmail" autocomplete="email" maxlength="180" :disabled="isFormDisabled" required />
+            <textarea v-model="form.message" name="message" data-champ="message" :aria-invalid="invalide('message') || undefined" :aria-describedby="errorMessage ? 'contact-erreur-' + uid : undefined" :placeholder="`${labelMessage} *`" :aria-label="labelMessage" maxlength="4000" :disabled="isFormDisabled" required rows="5"></textarea>
+            <input v-model="form.website" name="website" type="text" class="contact-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <ChampsEnvoiSansJs formulaire="contact" :ouvert="ouvertSansJs" />
+            <label v-if="showNewsletter" class="checkbox-label">
+              <input type="checkbox" v-model="form.newsletter" name="newsletter" value="1" :disabled="isFormDisabled" />
+              {{ newsletterText }}
             </label>
             <p class="editor-msg" v-if="isEditor">Le formulaire est désactivé dans l'admin. Teste-le sur le site public.</p>
-            <p class="success-msg" v-if="submitted">Message envoyé, à bientôt !</p>
-            <p class="error-msg" v-if="errorMessage">{{ errorMessage }}</p>
+            <p class="success-msg" v-if="submitted" role="status">{{ successText }}</p>
+            <p class="error-msg" v-if="errorMessage" :id="'contact-erreur-' + uid" role="alert">{{ errorMessage }}</p>
             <button type="submit" class="btn-submit" :disabled="isFormDisabled">
-              {{ sending ? 'Envoi...' : "C'est parti !" }}
+              {{ sending ? sendingText : submitText }}
             </button>
           </form>
         </div>
@@ -127,7 +126,7 @@
 </template>
 
 <script setup>
-import { ref, computed, inject, onMounted } from 'vue'
+import { ref, computed, inject, onMounted, nextTick } from 'vue'
 import { fieldFontStyle } from '~/utils/fonts.js'
 
 const { socialLinks, loadSiteSettings } = useSiteSettings()
@@ -143,6 +142,26 @@ const {
   image = '',
   showSocials = false,
   showQuestions = false,
+  labelPrenom = 'Prénom',
+  labelNom = 'Nom de famille',
+  labelVille = 'Ville',
+  labelEmail = 'Email',
+  labelMessage = 'Ton message',
+  showVille = true,
+  showNewsletter = true,
+  newsletterText = "Oui, je souhaite m'abonner à la newsletter.",
+  submitText = "C'est parti !",
+  successText = 'Message envoyé, à bientôt !',
+  requiredNote = "Les champs marqués d'un * sont obligatoires.",
+  question1 = 'Tu as une question ?',
+  question2 = 'Tu désires parler à un pasteur ?',
+  question3 = 'Tu souhaites recevoir notre newsletter ?',
+  sendingText = 'Envoi...',
+  errorRequiredText = 'Merci de renseigner les champs obligatoires.',
+  errorEmailText = 'Merci de saisir une adresse email valide.',
+  errorShortText = 'Ton message est un peu trop court.',
+  mapTitle = 'Carte — Église Cieux Ouverts Morlaix',
+  mapButtonText = 'Afficher la carte',
   visibility = {},
   fieldFonts = {},
   fieldFontSizes = {},
@@ -157,6 +176,26 @@ const {
   image: { type: String, default: '' },
   showSocials: { type: Boolean, default: false },
   showQuestions: { type: Boolean, default: false },
+  labelPrenom: { type: String, default: 'Prénom' },
+  labelNom: { type: String, default: 'Nom de famille' },
+  labelVille: { type: String, default: 'Ville' },
+  labelEmail: { type: String, default: 'Email' },
+  labelMessage: { type: String, default: 'Ton message' },
+  showVille: { type: Boolean, default: true },
+  showNewsletter: { type: Boolean, default: true },
+  newsletterText: { type: String, default: "Oui, je souhaite m'abonner à la newsletter." },
+  submitText: { type: String, default: "C'est parti !" },
+  successText: { type: String, default: 'Message envoyé, à bientôt !' },
+  requiredNote: { type: String, default: "Les champs marqués d'un * sont obligatoires." },
+  question1: { type: String, default: 'Tu as une question ?' },
+  question2: { type: String, default: 'Tu désires parler à un pasteur ?' },
+  question3: { type: String, default: 'Tu souhaites recevoir notre newsletter ?' },
+  sendingText: { type: String, default: 'Envoi...' },
+  errorRequiredText: { type: String, default: 'Merci de renseigner les champs obligatoires.' },
+  errorEmailText: { type: String, default: 'Merci de saisir une adresse email valide.' },
+  errorShortText: { type: String, default: 'Ton message est un peu trop court.' },
+  mapTitle: { type: String, default: 'Carte — Église Cieux Ouverts Morlaix' },
+  mapButtonText: { type: String, default: 'Afficher la carte' },
   visibility: { type: Object, default: () => ({}) },
   fieldFonts: { type: Object, default: () => ({}) },
   fieldFontSizes: { type: Object, default: () => ({}) },
@@ -177,10 +216,25 @@ const visibilityClasses = computed(() => ({
 }))
 
 const route = useRoute()
+const rootEl = ref(null)
+const uid = Math.random().toString(36).slice(2, 8)
 const form = ref({ prenom: '', nom: '', ville: '', email: '', message: '', newsletter: false, website: '' })
 const sending = ref(false)
-const submitted = ref(false)
-const errorMessage = ref('')
+// Retour d'un envoi fait SANS JavaScript (le serveur redirige ici avec
+// ?envoi=…&formulaire=contact) : affiché dès le rendu serveur.
+const { ouvert: ouvertSansJs, code: codeSansJs } = useEnvoiSansJs('contact')
+function messageSansJs(code) {
+  if (!code || code === 'ok') return ''
+  if (code === 'champs') return errorRequiredText
+  if (code === 'email') return errorEmailText
+  if (code === 'court') return errorShortText
+  if (code === 'limite') return 'Trop de messages envoyés depuis cette connexion. Réessaie dans quelques minutes.'
+  return 'L\'envoi a échoué. Réessaie dans un instant, ou écris-nous directement par email.'
+}
+const submitted = ref(codeSansJs.value === 'ok')
+const errorMessage = ref(messageSansJs(codeSansJs.value))
+// Après une redirection, les champs sont vides : ne pas tous les marquer en erreur.
+const erreurDeRedirection = ref(Boolean(errorMessage.value))
 const mountedAt = Date.now()
 
 const isFormDisabled = computed(() => sending.value)
@@ -200,13 +254,13 @@ function normalizeForm() {
 
 function validateForm(data) {
   if (!data.prenom || !data.nom || !data.email || !data.message) {
-    return 'Merci de renseigner les champs obligatoires.'
+    return errorRequiredText
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-    return 'Merci de saisir une adresse email valide.'
+    return errorEmailText
   }
   if (data.message.length < 10) {
-    return 'Ton message est un peu trop court.'
+    return errorShortText
   }
   if (data.website) {
     return 'Envoi bloqué.'
@@ -217,17 +271,39 @@ function validateForm(data) {
   return ''
 }
 
+// Après une erreur : le focus va sur le premier champ en cause, que les
+// lecteurs d'écran lisent avec le message (aria-invalid + aria-describedby).
+function focusFirstInvalid(data) {
+  const ordre = [
+    ['prenom', !data.prenom],
+    ['nom', !data.nom],
+    ['email', !data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)],
+    ['message', !data.message || data.message.length < 10],
+  ]
+  const cle = ordre.find(([, mauvais]) => mauvais)?.[0]
+  if (!cle) return
+  nextTick(() => rootEl.value?.querySelector(`[data-champ="${cle}"]`)?.focus())
+}
+const invalide = (cle) => Boolean(errorMessage.value) && !erreurDeRedirection.value && (
+  cle === 'email' ? (!form.value.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.value.email.trim()))
+  : cle === 'message' ? (!form.value.message.trim() || form.value.message.trim().length < 10)
+  : !form.value[cle].trim()
+)
+
 async function submitForm() {
   if (isEditor === true) return
   const data = normalizeForm()
   const validationError = validateForm(data)
   if (validationError) {
+    erreurDeRedirection.value = false
     errorMessage.value = validationError
+    focusFirstInvalid(data)
     return
   }
 
   sending.value = true
   errorMessage.value = ''
+  erreurDeRedirection.value = false
   submitted.value = false
   try {
     await $fetch('/api/contact', {
@@ -387,7 +463,7 @@ async function submitForm() {
   cursor: pointer;
   transition: background 0.2s;
 }
-.contact-page-btn:hover { background: rgb(238, 108, 113); }
+.contact-page-btn:hover { background: #c8323c; }
 .contact-page-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .contact-page-map-col {
   border-radius: 10px;
@@ -395,6 +471,7 @@ async function submitForm() {
   display: flex;
   flex-direction: column;
 }
+.contact-page-map-col .map-facade { flex: 1; border-radius: 0; }
 .contact-inner { max-width: 1000px; margin: 0 auto; }
 
 /* ── Title ── */
@@ -506,7 +583,7 @@ async function submitForm() {
 .contact-form textarea { resize: vertical; min-height: 150px; }
 .contact-form input::placeholder,
 .contact-form textarea::placeholder { color: #888; }
-.checkbox-label { display: flex; align-items: center; gap: 10px; font-size: 0.9em; cursor: pointer; opacity: 0.9; margin-top: 10px; margin-bottom: 10px; color: rgb(238, 108, 113); font-weight: 600; }
+.checkbox-label { display: flex; align-items: center; gap: 10px; font-size: 0.9em; cursor: pointer; margin-top: 10px; margin-bottom: 10px; color: #ffffff; font-weight: 600; }
 .checkbox-label input[type="checkbox"] { width: 18px; height: 18px; accent-color: rgb(238, 108, 113); }
 .contact-honeypot {
   position: absolute;
@@ -516,13 +593,14 @@ async function submitForm() {
   opacity: 0;
   pointer-events: none;
 }
+.contact-required-note { margin: 0 0 4px; font-size: 0.85em; opacity: 0.9; }
 .editor-msg { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 12px; font-size: 0.9em; }
 .success-msg { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); border-radius: 8px; padding: 12px; font-size: 0.9em; }
 .error-msg { background: rgba(239,75,84,0.25); border: 1px solid rgba(239,75,84,0.5); border-radius: 8px; padding: 12px; font-size: 0.9em; }
 .btn-submit {
   align-self: flex-start;
   padding: 14px 40px;
-  background: rgb(26, 150, 223);
+  background: #0b72b5;
   color: white;
   border-radius: 50px;
   font-weight: 700;
@@ -531,7 +609,7 @@ async function submitForm() {
   border: none;
   transition: transform 0.2s, background 0.2s;
 }
-.btn-submit:hover { transform: translateY(-2px); background: rgb(238, 108, 113); }
+.btn-submit:hover { transform: translateY(-2px); background: #c8323c; }
 .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
 
 @container (max-width: 768px) {
@@ -541,7 +619,7 @@ async function submitForm() {
   .contact-page-card { margin: 0 16px 60px; padding: 24px 20px 40px; }
   .contact-page-card-inner { grid-template-columns: 1fr; }
   .contact-page-row { grid-template-columns: 1fr; }
-  .contact-page-map-col iframe { min-height: 280px !important; }
+  .contact-page-map-col .map-facade { min-height: 280px !important; }
   .contact-wrap { grid-template-columns: 1fr; gap: 40px; }
   .contact-phone { max-width: 200px; margin: 0 auto; }
   .form-row { grid-template-columns: 1fr; }

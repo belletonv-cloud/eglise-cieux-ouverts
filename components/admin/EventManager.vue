@@ -21,6 +21,11 @@
               <option value="date-desc">Date ↓</option>
               <option value="title-asc">Titre A→Z</option>
             </select>
+            <select v-model="agendaFilter" class="event-filter-select" title="Filtrer par site" aria-label="Filtrer par site">
+              <option value="all">Tous les sites</option>
+              <option :value="AGENDA_CIEUX_OUVERTS">Cieux Ouverts</option>
+              <option :value="AGENDA_BRAS_OUVERTS">Bras Ouverts</option>
+            </select>
             <select v-model="statusFilter" class="event-filter-select" title="Filtrer par statut">
               <option value="all">Tous les statuts</option>
               <option value="active">Actifs</option>
@@ -39,7 +44,10 @@
                 <div class="event-row-meta">
                   <span v-if="evt.heure">{{ evt.heure }}</span>
                   <span v-if="evt.lieu">{{ evt.lieu }}</span>
+                  <span v-if="evt.agenda === AGENDA_BRAS_OUVERTS" class="event-badge event-badge-bras-ouverts" title="Publié sur le site Bras Ouverts, pas sur celui de l'église">Bras Ouverts</span>
+                  <span v-else-if="evt.agenda === AGENDA_LES_DEUX" class="event-badge event-badge-bras-ouverts" title="Publié sur les deux sites : Cieux Ouverts et Bras Ouverts">Les deux sites</span>
                   <span v-if="evt.repeat_period" class="event-badge">{{ formatRepeatPeriod(evt.repeat_period) }}</span>
+                  <span v-if="evt.repeat_period && serieTerminee(evt.end_date, evt.date)" class="event-badge event-badge-terminee" title="Date de fin passée : la série n'apparaît plus sur le site">Terminée le {{ formatDateCourte(evt.end_date) }}</span>
                 </div>
               </div>
               <button class="event-delete-btn" @click.stop="deleting = evt" title="Supprimer">&times;</button>
@@ -52,12 +60,30 @@
         <div v-if="creating || editing" class="event-manager-body">
           <h3 class="event-form-title">{{ creating ? 'Nouvel événement' : 'Modifier l\'événement' }}</h3>
           <div class="event-form">
+            <label>Publier sur
+              <select v-model="form.agenda">
+                <option :value="AGENDA_CIEUX_OUVERTS">Site Cieux Ouverts (église)</option>
+                <option :value="AGENDA_BRAS_OUVERTS">Site Bras Ouverts (association)</option>
+                <option :value="AGENDA_LES_DEUX">Les deux sites (Cieux Ouverts et Bras Ouverts)</option>
+              </select>
+            </label>
             <label>Titre * <input v-model="form.title" type="text" /></label>
             <label>Description <textarea v-model="form.description" rows="3"></textarea></label>
             <div class="event-form-row">
               <label>Date début * <input v-model="form.start_date" type="date" /></label>
-              <label>Date fin <input v-model="form.end_date" type="date" /></label>
+              <label :title="form.repeat_period ? 'Dernière date de la série : aucune occurrence ne sera affichée après.' : 'Dernier jour de l\'événement : il disparaît de l\'agenda le lendemain.'">{{ form.repeat_period ? 'Fin de la série' : 'Date fin' }}
+                <span class="date-fin-champ">
+                  <input v-model="form.end_date" type="date" :min="form.start_date || undefined" />
+                  <button v-if="form.end_date" type="button" class="date-fin-effacer" :title="form.repeat_period ? 'Retirer la date de fin : la série continue sans limite' : 'Retirer la date de fin'" @click.prevent="form.end_date = ''">{{ form.repeat_period ? 'Sans fin' : 'Effacer' }}</button>
+                </span>
+              </label>
             </div>
+            <p v-if="form.repeat_period && !form.end_date" class="event-aide-fin">Série sans date de fin : elle continue jusqu'à ce que vous en fixiez une.</p>
+            <p v-else-if="form.repeat_period && !serieTerminee(form.end_date, form.start_date)" class="event-aide-fin">Aucune séance ne sera affichée après le {{ formatDateCourte(form.end_date) }}.</p>
+            <p v-if="form.repeat_period && serieTerminee(form.end_date, form.start_date)" class="event-alerte-fin">
+              Cette série s'est terminée le {{ formatDateCourte(form.end_date) }} : elle n'apparaît plus sur le site.
+              <button type="button" @click="form.end_date = ''">La faire continuer</button>
+            </p>
             <div class="event-form-row">
               <label>Heure <input v-model="form.start_time" type="time" /></label>
               <label>Fin <input v-model="form.end_time" type="time" /></label>
@@ -123,15 +149,46 @@
               </div>
             </div>
             <label>Emoji <input v-model="form.emoji" type="text" maxlength="5" /></label>
+            <label>Mise en évidence
+              <select v-model="form.color" data-testid="event-couleur">
+                <option v-for="c in COULEURS_EVENEMENT" :key="c.valeur" :value="c.valeur">{{ c.libelle }}</option>
+              </select>
+            </label>
+            <p v-if="form.color" class="event-aide-fin">
+              <span class="event-couleur-apercu" :style="{ background: form.color }"></span>
+              L'événement ressort dans cette couleur dans l'agenda et sur l'accueil.
+            </p>
             <div class="event-image-section">
               <label class="event-image-label">Image</label>
               <div class="event-image-controls">
-                <input v-model="form.image_url" type="url" placeholder="https://..." />
+                <input v-model="form.image_url" type="url" placeholder="https://..." @change="allegerImage" />
                 <input ref="eventFileInput" type="file" accept="image/*" class="file-input-hidden" @change="onFileSelected" />
-                <button class="event-btn-sec" type="button" @click="eventFileInput?.click()">Téléverser</button>
+                <button class="event-btn-sec" type="button" :disabled="uploadSaving" @click="eventFileInput?.click()">{{ uploadSaving ? 'Envoi…' : 'Téléverser' }}</button>
                 <button v-if="uploadedImages.length" class="event-btn-sec" type="button" @click="toggleUploadedList">Uploadées ({{ uploadedImages.length }})</button>
+                <button class="event-btn-sec" type="button" data-testid="event-affiche-auto" @click="showAfficheAuto = !showAfficheAuto">Affiche automatique</button>
               </div>
-              <img v-if="form.image_url" :src="form.image_url" class="event-image-preview" alt="" />
+              <div v-if="showAfficheAuto" class="event-affiche-auto" data-testid="affiche-auto-panneau">
+                <label>Modèle
+                  <select v-model="modeleAfficheId" data-testid="affiche-auto-modele">
+                    <option v-for="m in MODELES_AFFICHES" :key="m.id" :value="m.id">{{ m.libelle }}</option>
+                  </select>
+                </label>
+                <p class="event-affiche-auto-aide">Le titre, le rythme (« Chaque mardi »), la date et l'heure de chaque séance s'écrivent tout seuls sur l'affiche, d'après la fiche, et le diaporama de l'accueil la reprend. Rien à refaire chaque semaine ou chaque mois.</p>
+                <ImageAgenda v-if="modeleAffiche" :src="modeleAffiche.fond" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="Aperçu de l'affiche automatique" class="event-image-preview-auto" />
+                <div class="event-affiche-auto-actions">
+                  <button type="button" class="event-btn-sec" data-testid="affiche-auto-utiliser" @click="utiliserAfficheAuto">Utiliser cette affiche</button>
+                  <button type="button" class="event-btn-sec" @click="showAfficheAuto = false">Annuler</button>
+                </div>
+              </div>
+              <p v-if="uploadSaving && estImageDistante(form.image_url)" class="event-image-distante">Allègement de l'image…</p>
+              <p v-else-if="imageNonAllegee && estImageDistante(form.image_url)" class="event-image-distante">
+                Image hébergée ailleurs, pas pu être allégée : elle peut ralentir l'agenda. Mieux vaut la téléverser.
+              </p>
+              <template v-if="form.image_url && afficheAutoActive">
+                <p class="event-affiche-auto-aide" data-testid="affiche-auto-active">Affiche automatique « {{ afficheAutoActive.libelle }} » : chaque séance affiche sa propre date et son heure. Aperçu de la prochaine :</p>
+                <ImageAgenda :src="form.image_url" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="" class="event-image-preview-auto" />
+              </template>
+              <img v-else-if="form.image_url" :src="form.image_url" class="event-image-preview" alt="" />
               <div v-if="showUploadedList" class="event-uploaded-list">
                 <div v-if="imagesLoading" class="event-status">Chargement...</div>
                 <div v-else class="event-uploaded-grid">
@@ -191,6 +248,10 @@
 
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
+import { expandRecurring, isoDay, agendaDe, visibleSur, AGENDA_CIEUX_OUVERTS, AGENDA_BRAS_OUVERTS, AGENDA_LES_DEUX, SOURCE_LES_DEUX, COULEURS_EVENEMENT, couleurEvenement, libelleRecurrence } from '~/utils/churchEvents.js'
+import { uploadImage, listUploadedImages, estImageDistante, importerImageDistante } from '~/utils/imageUpload.js'
+import ImageAgenda from '~/components/ImageAgenda.vue'
+import { MODELES_AFFICHES, modelePourImage, modelePourEvenement, modeleParId } from '~/utils/posterTemplates.js'
 
 const props = defineProps({ open: Boolean })
 const emit = defineEmits(['close'])
@@ -202,9 +263,14 @@ const loading = ref(false)
 const searchQuery = ref('')
 const sortOrder = ref('date-asc')
 const statusFilter = ref('all')
+const agendaFilter = ref('all')
 
 const filteredEvents = computed(() => {
   let list = events.value
+
+  if (agendaFilter.value !== 'all') {
+    list = list.filter((e) => visibleSur(e.agenda, agendaFilter.value))
+  }
 
   if (statusFilter.value !== 'all') {
     list = list.filter((e) => (e.statut || 'active') === statusFilter.value)
@@ -254,33 +320,6 @@ const DAY_PILL_LABELS   = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 const DAY_PILL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0]  // JS weekday for each display position
 const ORDINAL_FR = { 1: '1er', 2: '2e', 3: '3e', 4: '4e', '-1': 'dernier' }
 const DAY_FR_SHORT = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
-
-function parseRepeatPeriod(rp) {
-  if (!rp) return null
-  if (rp === 'week')    return { type: 'weekly', days: null, interval: 1 }
-  if (rp === 'biweek')  return { type: 'weekly', days: null, interval: 2 }
-  if (rp === 'month')   return { type: 'month' }
-  if (rp.startsWith('weekly:'))   return { type: 'weekly',  days: rp.split(':')[1].split(',').map(Number), interval: 1 }
-  if (rp.startsWith('biweekly:')) return { type: 'weekly',  days: rp.split(':')[1].split(',').map(Number), interval: 2 }
-  if (rp.startsWith('monthly_weekday:')) {
-    const p = rp.split(':')
-    return { type: 'monthly_weekday', ordinal: parseInt(p[1]) || 1, weekday: parseInt(p[2]) ?? 1 }
-  }
-  return null
-}
-
-function getNthWeekdayOfMonth(year, month, weekday, ordinal) {
-  if (ordinal === -1) {
-    const last = new Date(year, month + 1, 0)
-    const diff = (last.getDay() - weekday + 7) % 7
-    return new Date(year, month, last.getDate() - diff)
-  }
-  const first = new Date(year, month, 1)
-  const diff  = (weekday - first.getDay() + 7) % 7
-  const date  = 1 + diff + (ordinal - 1) * 7
-  if (date > new Date(year, month + 1, 0).getDate()) return null
-  return new Date(year, month, date)
-}
 
 function formatRepeatPeriod(rp) {
   if (!rp) return ''
@@ -424,83 +463,56 @@ function setRuleWeekday(index, val) {
   setRulesArray(arr)
 }
 
-function getOccurrencesForRule(ruleStr, start, now, isCancelled) {
-  const rule = parseRepeatPeriod(ruleStr)
-  if (!rule) return []
-  const results = []
-  let safety = 0
-  if (rule.type === 'weekly') {
-    const days = (rule.days ?? [start.getDay()]).slice().sort((a, b) => a - b)
-    const interval = rule.interval || 1
-    const dow = start.getDay()
-    const startMon = new Date(start)
-    startMon.setDate(start.getDate() - (dow === 0 ? 6 : dow - 1))
-    let curMon = new Date(startMon)
-    while (results.length < 10 && safety++ < 300) {
-      for (const day of days) {
-        const offset = day === 0 ? 6 : day - 1
-        const date = new Date(curMon)
-        date.setDate(curMon.getDate() + offset)
-        if (date >= now && date >= start && !isCancelled(date))
-          results.push(new Date(date))
-      }
-      curMon.setDate(curMon.getDate() + 7 * interval)
-    }
-    results.sort((a, b) => a - b)
-    results.splice(10)
-  } else if (rule.type === 'month') {
-    let d = new Date(start)
-    while (d < now) d.setMonth(d.getMonth() + 1)
-    while (results.length < 10 && safety++ < 200) {
-      if (!isCancelled(d)) results.push(new Date(d))
-      d.setMonth(d.getMonth() + 1)
-    }
-  } else if (rule.type === 'monthly_weekday') {
-    let year = start.getFullYear(), month = start.getMonth()
-    while (results.length < 10 && safety++ < 200) {
-      const occ = getNthWeekdayOfMonth(year, month, rule.weekday, rule.ordinal)
-      if (occ && occ >= now && !isCancelled(occ)) results.push(occ)
-      if (++month > 11) { month = 0; year++ }
-    }
-  }
-  return results
-}
-
+// Même moteur que le site public (utils/churchEvents.js) : l'aperçu montre
+// exactement les dates que verront les visiteurs — exceptions (annulation,
+// déplacement) et fin de série (`end_date`) comprises.
 const nextOccurrences = computed(() => {
   if (!form.value.repeat_period || !form.value.start_date) return []
-  const ruleStrings = form.value.repeat_period.split('|').filter(Boolean)
-  if (!ruleStrings.length) return []
   const now = new Date(); now.setHours(0, 0, 0, 0)
-  const start = new Date(form.value.start_date + 'T00:00:00')
-  const excs = form.value.exceptions || []
-  const isCancelled = (d) => excs.some(ex => ex.exception_date === d.toISOString().slice(0, 10) && ex.type === 'cancelled')
-  const allDates = []
-  for (const ruleStr of ruleStrings) {
-    allDates.push(...getOccurrencesForRule(ruleStr, start, now, isCancelled))
-  }
-  allDates.sort((a, b) => a - b)
-  const seen = new Set()
-  const unique = []
-  for (const d of allDates) {
-    const key = d.toISOString().slice(0, 10)
-    if (!seen.has(key)) { seen.add(key); unique.push(d) }
-  }
-  return unique.slice(0, 8)
+  return expandRecurring({ ...form.value, id: editing.value }, now, 8).map(o => o.date)
 })
+
+// Affiche automatique (utils/posterTemplates.js) : l'image de la fiche
+// devient le fond d'un modèle ; le site écrit la date et l'heure de chaque
+// séance à l'affichage. Aperçu : prochaine occurrence d'une série, sinon la
+// date de début.
+const showAfficheAuto = ref(false)
+const modeleAfficheId = ref(MODELES_AFFICHES[0]?.id || '')
+const modeleAffiche = computed(() => modeleParId(modeleAfficheId.value))
+const afficheAutoActive = computed(() => modelePourImage(form.value.image_url))
+const rythmeAffiche = computed(() => libelleRecurrence({ repeat_period: form.value.repeat_period, debutSerie: form.value.start_date }) || '')
+const dateAffiche = computed(() => {
+  const prochaine = nextOccurrences.value[0]
+  return prochaine ? isoDay(prochaine) : (form.value.start_date || '')
+})
+watch(showAfficheAuto, (ouvert) => {
+  if (ouvert) modeleAfficheId.value = (afficheAutoActive.value || modelePourEvenement(form.value.title)).id
+})
+function utiliserAfficheAuto() {
+  if (!modeleAffiche.value) return
+  form.value.image_url = modeleAffiche.value.fond
+  imageNonAllegee.value = false
+  showAfficheAuto.value = false
+}
 
 const form = ref({
   title: '', description: '', start_date: '', end_date: '',
   start_time: '', end_time: '', location: '', repeat_period: '',
-  emoji: '', image_url: '', link: '', ticket_url: '', status: 'active',
-  exceptions: []
+  emoji: '', color: '', image_url: '', link: '', ticket_url: '', status: 'active',
+  agenda: AGENDA_CIEUX_OUVERTS, exceptions: []
 })
+
+const imageNonAllegee = ref(false)
 
 function resetForm() {
   form.value = { title: '', description: '', start_date: '', end_date: '',
     start_time: '', end_time: '', location: '', repeat_period: '',
-    emoji: '', image_url: '', link: '', ticket_url: '', status: 'active',
+    emoji: '', color: '', image_url: '', link: '', ticket_url: '', status: 'active',
+    agenda: agendaFilter.value === AGENDA_BRAS_OUVERTS ? AGENDA_BRAS_OUVERTS : AGENDA_CIEUX_OUVERTS,
     exceptions: [] }
   formError.value = ''
+  imageNonAllegee.value = false
+  showAfficheAuto.value = false
 }
 
 // Snapshot du formulaire pris à l'ouverture (édition/création) — permet de
@@ -537,16 +549,24 @@ function onKeydown(e) {
 
 function startEdit(evt) {
   editing.value = evt.id; creating.value = false; deleting.value = null
+  showAfficheAuto.value = false
   const d = evt.date instanceof Date ? evt.date : new Date(evt.date + 'T00:00:00')
   form.value = {
     title: evt.titre || '', description: evt.description || '',
-    start_date: d.toISOString().slice(0, 10), end_date: evt.end_date || '',
+    // Série dont la « fin » est égale ou antérieure au début : le site
+    // l'ignore déjà (utils/churchEvents.js lastDay) ; l'afficher faisait
+    // croire à une série arrêtée. Le champ s'ouvre vide (= sans fin).
+    start_date: isoDay(d),
+    end_date: evt.end_date && !(evt.repeat_period && evt.end_date <= isoDay(d)) ? evt.end_date : '',
     start_time: evt.heure || '', end_time: evt.fin || '', location: evt.lieu || '',
     repeat_period: evt.repeat_period || '', emoji: evt.emoji || '',
+    color: evt.couleur || '',
     image_url: evt.image_url || '', link: evt.lien || '',
     ticket_url: evt.billetterie || '', status: evt.statut || 'active',
+    agenda: evt.agenda,
     exceptions: evt.exceptions ? evt.exceptions.map(ex => ({ ...ex })) : []
   }
+  imageNonAllegee.value = false
   // Snapshot pour calculer les exceptions ajoutées/supprimées au save.
   originalExceptions.value = (evt.exceptions || []).map(ex => ({ ...ex }))
   formSnapshot.value = JSON.stringify(form.value)
@@ -592,7 +612,7 @@ async function api(path, opts = {}) {
 async function fetchEvents() {
   loading.value = true
   try {
-    const res = await api('/api/church-events?include_exceptions=1', { method: 'GET' })
+    const res = await api('/api/church-events?include_exceptions=1&size=100', { method: 'GET' })
     const data = await res.json()
     events.value = (data || []).map(e => ({
       id: e.id, titre: e.title, date: new Date(e.start_date + 'T00:00:00'),
@@ -600,8 +620,10 @@ async function fetchEvents() {
       end_date: e.end_date || null, lieu: e.location || null,
       description: e.description || null, image_url: e.image_url || null,
       repeat_period: e.repeat_period || null, emoji: e.emoji || null,
+      couleur: couleurEvenement(e.color),
       lien: e.link || null, billetterie: e.ticket_url || null,
       statut: e.status || 'active',
+      source: e.source || null, agenda: agendaDe(e),
       exceptions: e.exceptions || []
     })).sort((a, b) => a.date - b.date)
   } catch (e) { console.error(e); events.value = []
@@ -629,6 +651,20 @@ async function syncExceptions(eventId) {
   }
 }
 
+// Une date de fin de série passée retire la série du site sans autre signe
+// dans l'admin (cas réels : Réunion de Prières, Agape, Groupe de Marche).
+function serieTerminee(endDate, startDate) {
+  if (!endDate) return false
+  const debut = startDate instanceof Date ? isoDay(startDate) : startDate
+  if (debut && endDate <= debut) return false // ignorée par le site, cf. startEdit
+  return endDate < isoDay(new Date())
+}
+function formatDateCourte(iso) {
+  if (!iso) return ''
+  const [a, m, j] = iso.split('-')
+  return `${j}/${m}/${a}`
+}
+
 function eventPayload() {
   return {
     title: form.value.title, description: form.value.description || null,
@@ -636,15 +672,32 @@ function eventPayload() {
     start_time: form.value.start_time || null, end_time: form.value.end_time || null,
     location: form.value.location || null, repeat_period: form.value.repeat_period || null,
     emoji: form.value.emoji || null, image_url: form.value.image_url || null,
+    // Chaîne vide (et non null) pour « aucune » : c'est la valeur que le
+    // Worker stocke par défaut sur les événements existants.
+    color: couleurEvenement(form.value.color) || '',
     link: form.value.link || null, ticket_url: form.value.ticket_url || null,
-    status: form.value.status || 'active'
+    status: form.value.status || 'active',
+    ...sourcePourAgenda(),
   }
+}
+
+// Le site visé est porté par `source` (voir utils/churchEvents.js). On ne
+// l'envoie que s'il faut le changer : une source d'import existante sur un
+// événement de l'église doit rester telle quelle.
+function sourcePourAgenda() {
+  const original = editing.value ? events.value.find((e) => e.id === editing.value) : null
+  const choix = form.value.agenda
+  if (original?.agenda === choix) return {}
+  if (choix === AGENDA_BRAS_OUVERTS) return { source: AGENDA_BRAS_OUVERTS }
+  if (choix === AGENDA_LES_DEUX) return { source: SOURCE_LES_DEUX }
+  return { source: null }
 }
 
 async function createEvent() {
   if (!form.value.title || !form.value.start_date) { formError.value = 'Titre et date requis'; return }
   saving.value = true; formError.value = ''
   try {
+    if (!imageNonAllegee.value) await allegerImage()
     const res = await api('/api/church-events', { method: 'POST', body: JSON.stringify(eventPayload()) })
     const created = await res.json().catch(() => null)
     if (created?.id) await syncExceptions(created.id)
@@ -656,6 +709,7 @@ async function createEvent() {
 async function updateEvent() {
   saving.value = true; formError.value = ''
   try {
+    if (!imageNonAllegee.value) await allegerImage()
     await api(`/api/church-events/${editing.value}`, { method: 'PUT', body: JSON.stringify(eventPayload()) })
     await syncExceptions(editing.value)
     await fetchEvents(); editing.value = null
@@ -679,36 +733,49 @@ function formatDateShort(d) {
   return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })
 }
 
-// Image upload
+// Image upload — compression + envoi partagés avec l'éditeur de blocs
+// (utils/imageUpload.js) : une photo de téléphone de plusieurs Mo est
+// redimensionnée avant l'envoi au lieu d'être servie telle quelle.
 async function onFileSelected(e) {
   const file = e.target.files && e.target.files[0]
   if (!file) return
   uploadSaving.value = true
   try {
-    const { getStorage, ref: storageRef, uploadBytes, getDownloadURL } = await import('firebase/storage')
-    const storage = getStorage()
-    const path = `uploads/${Date.now()}_${file.name}`
-    const r = storageRef(storage, path)
-    await uploadBytes(r, file)
-    form.value.image_url = await getDownloadURL(r)
+    form.value.image_url = await uploadImage(file)
     await loadUploadedImages()
   } catch (err) {
     console.error('Upload error', err)
-    formError.value = 'Erreur de téléversement'
+    formError.value = err?.message || 'Erreur de téléversement'
   } finally {
     uploadSaving.value = false
     if (e.target) e.target.value = ''
   }
 }
 
+// Toute image collée par lien est rapatriée, allégée, dans la médiathèque —
+// automatiquement, dès la saisie et à l'enregistrement (anciens visuels S3
+// jusqu'à 9 Mo, servis sans cache à chaque visite). En cas d'échec, le lien
+// est gardé tel quel : l'enregistrement de la fiche n'est jamais bloqué.
+async function allegerImage() {
+  const url = form.value.image_url
+  if (!estImageDistante(url)) { imageNonAllegee.value = false; return }
+  uploadSaving.value = true
+  try {
+    const allegee = await importerImageDistante(url)
+    if (form.value.image_url === url) form.value.image_url = allegee
+    imageNonAllegee.value = false
+  } catch (err) {
+    console.error('Import image error', err)
+    imageNonAllegee.value = true
+  } finally {
+    uploadSaving.value = false
+  }
+}
+
 async function loadUploadedImages() {
   imagesLoading.value = true
   try {
-    const { getStorage, ref: storageRef, listAll, getDownloadURL } = await import('firebase/storage')
-    const storage = getStorage()
-    const listRef = storageRef(storage, 'uploads')
-    const res = await listAll(listRef)
-    uploadedImages.value = await Promise.all(res.items.map(i => getDownloadURL(i)))
+    uploadedImages.value = (await listUploadedImages()).map(i => i.url)
   } catch (err) {
     console.error('Load images error', err)
     uploadedImages.value = []
@@ -828,6 +895,16 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown, true))
 }
 .event-form-row { display: flex; gap: 12px; }
 .event-form-row label { flex: 1; }
+.event-aide-fin { margin: -4px 0 0; font-size: 0.8em; color: #6b7280; }
+.date-fin-champ { display: flex; gap: 6px; align-items: center; }
+.date-fin-champ input { flex: 1; min-width: 0; }
+.date-fin-effacer { flex-shrink: 0; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #374151; font-size: 0.85em; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.date-fin-effacer:hover { background: #f3f4f6; }
+.event-alerte-fin { margin: 0; padding: 10px 12px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 0.85em; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.event-alerte-fin button { padding: 5px 10px; border: none; border-radius: 6px; background: #92400e; color: #fff; font-weight: 600; cursor: pointer; }
+.event-badge.event-badge-bras-ouverts { background: #e0f2f0; color: #0d5e57; }
+.event-couleur-apercu { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.event-badge.event-badge-terminee { background: #fee2e2; color: #991b1b; }
 .event-form-actions { display: flex; gap: 8px; margin-top: 4px; }
 .event-btn {
   padding: 10px 20px; background: #2563eb; color: #fff;
@@ -852,10 +929,16 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown, true))
 .exception-add button:hover { background: #1d4ed8; }
 
 .event-image-section { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.event-image-distante { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 0.82em; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .event-image-label { font-size: 0.85em; font-weight: 600; color: #374151; }
 .event-image-controls { display: flex; gap: 6px; flex-wrap: wrap; }
 .event-image-controls input[type="url"] { flex: 1; min-width: 120px; }
 .event-image-controls input[type="url"] { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9em; }
+.event-affiche-auto { border: 1px dashed #93c5fd; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #f8fbff; }
+.event-affiche-auto label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; font-weight: 600; color: #374151; }
+.event-affiche-auto-aide { margin: 0; font-size: 0.8em; color: #4b5563; }
+.event-affiche-auto-actions { display: flex; gap: 8px; }
+.event-image-preview-auto { max-width: 400px; width: 100%; margin: 0 auto; border-radius: 6px; overflow: hidden; }
 .event-image-preview { max-width: 100%; max-height: 220px; width: auto; object-fit: contain; border-radius: 6px; background: #f3f4f6; display: block; margin: 0 auto; }
 .file-input-hidden { display: none; }
 .event-uploaded-list { max-height: 180px; overflow-y: auto; }

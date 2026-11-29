@@ -1,6 +1,5 @@
 :root {
   color-scheme: light only;
-  forced-color-adjust: none;
 
   --font-body: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
   --font-heading: 'Playfair Display', serif;
@@ -22,7 +21,6 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  forced-color-adjust: none;
 }
 
 html {
@@ -295,9 +293,12 @@ a:hover, .nav-admin-link:hover {
 }
 
 /* Page transitions */
+/* Courte : en mode `out-in`, sortie puis entrée s'enchaînent, et c'est du
+   temps pendant lequel la page ne répond pas au clic qui vient d'être fait.
+   0.25 s chacune ajoutaient une demi-seconde à chaque changement de page. */
 .page-enter-active,
 .page-leave-active {
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.12s ease, transform 0.12s ease;
 }
 .page-enter-from {
   opacity: 0;
@@ -313,7 +314,17 @@ a:hover, .nav-admin-link:hover {
     scroll-behavior: auto;
   }
 
+  /* `animation-timeline: auto` : les animations pilotées au scroll
+     (animation-timeline: view() ou nommée — Rejoins, Contact, Nous rejoindre,
+     Aspirations…) ignorent animation-duration. Sans ce retour sur une base
+     temporelle, elles continuaient de glisser au défilement malgré la
+     préférence ; avec, elles atterrissent aussitôt sur leur image finale
+     (animation-fill-mode: both). Le délai est annulé pour la même raison :
+     un élément décalé restait masqué sur sa première image le temps du
+     délai. */
   *, *::before, *::after {
+    animation-timeline: auto !important;
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -413,10 +424,15 @@ a:hover, .nav-admin-link:hover {
 
    Les transitions ne sont volontairement pas touchées : à l'intérieur d'un
    bloc, ce sont les retours au survol des liens et boutons, pas des
-   animations d'entrée — les supprimer rendrait l'interface inerte. */
-.bloc-anim-controlee *,
-.bloc-anim-controlee *::before,
-.bloc-anim-controlee *::after {
+   animations d'entrée — les supprimer rendrait l'interface inerte.
+
+   Les éléments libres (.bee-canvas, BlockExtraElementsCanvas.vue) sont
+   exclus : ils vivent DANS le wrapper mais portent leur propre animation,
+   choisie par l'utilisateur dans la sidebar. Visés par `*`, ils étaient
+   ramenés à 0,01 ms et apparaissaient d'un coup quel que soit le choix. */
+.bloc-anim-controlee :not(.bee-canvas, .bee-canvas *),
+.bloc-anim-controlee :not(.bee-canvas, .bee-canvas *)::before,
+.bloc-anim-controlee :not(.bee-canvas, .bee-canvas *)::after {
     animation-timeline: auto !important;
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
@@ -435,7 +451,11 @@ a:hover, .nav-admin-link:hover {
    temporelle : la durée déclarée redevient effective et l'animation se joue
    une fois, du début à la fin. Elle est retirée ensuite pour rendre au bloc
    son comportement au scroll sur le site public. */
-.anim-rejeu {
+.anim-rejeu,
+/* Les éléments libres du bloc sont rejoués avec lui (AdminToolbar
+   onExtraElementReplay) et souffrent du même piège : leur animation suit le
+   scroll, elle est déjà terminée dans l'éditeur. */
+.anim-rejeu .bee-el {
     animation-timeline: auto !important;
 }
 
@@ -453,3 +473,60 @@ a:hover, .nav-admin-link:hover {
 .admin-mode .block-wrapper iframe {
     pointer-events: none;
 }
+
+/* Cadre léger à la place d'une carte Google (utils/mapFacade.js, MapFacade.vue) */
+.map-facade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 12px;
+  text-align: center;
+  background: linear-gradient(135deg, #e8f1fa 0%, #cfe2f3 100%);
+  color: #064886;
+}
+.map-facade.map-facade-loaded { padding: 0; background: none; display: block; }
+.map-facade-pin { font-size: 2rem; line-height: 1; }
+.map-facade-title { font-weight: 600; font-family: var(--font-body, inherit); }
+.map-facade-btn {
+  background: #064886;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 24px;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.map-facade-btn:hover { background: #0a5fb0; }
+
+/* Accessibilité : texte réservé aux lecteurs d'écran, lien d'évitement */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100001;
+  padding: 12px 20px;
+  background: #064886;
+  color: #fff;
+  font-weight: 700;
+  border-radius: 8px;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; outline: 3px solid #ffd9dc; outline-offset: 2px; }

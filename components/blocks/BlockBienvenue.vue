@@ -11,7 +11,7 @@
         />
 
         <div class="bienvenue-content">
-            <div class="hero-bienvenue-portal" data-field-key="title" :aria-label="props.title" :style="{ color: props.textColor, fontSize: props.fontSize + 'em', ...fieldFontStyle(props.fieldFonts, 'title', props.fieldFontSizes) }">
+            <div class="hero-bienvenue-portal" data-field-key="title" :aria-label="props.title" :style="{ color: props.textColor, '--bienvenue-taille': props.fontSize + 'em', ...fieldFontStyle(props.fieldFonts, 'title', props.fieldFontSizes) }">
                 <span
                     v-for="(char, i) in wordArr"
                     :key="i"
@@ -115,7 +115,10 @@ function getLetterVars(i) {
     justify-content: center;
     align-items: center;
     font-family: var(--font-heading);
-    font-size: clamp(40px, 8vw, 80px);
+    /* Taille réglée dans l'admin (« Taille police », en em). Passée par une
+       variable et non en style direct : un font-size en ligne écrasait les
+       règles téléphone ci-dessous, et « BIENVENUE » débordait de l'écran. */
+    font-size: var(--bienvenue-taille, clamp(40px, 8vw, 80px));
     line-height: 1.3;
     margin-bottom: 20px;
     position: relative;
@@ -143,6 +146,24 @@ function getLetterVars(i) {
             animation-fill-mode: both;
         }
     }
+}
+
+/* Animation choisie dans le sélecteur (wrapper .bloc-anim-controlee, cf.
+   lib/blocks/renderer.ts) : les animations propres au bloc sont neutralisées,
+   il faut donc l'état final explicite. main.css se contente de les ramener à
+   0,01 ms en comptant sur leur image finale, or Safari/WebKit les abandonne
+   quand la classe arrive après l'insertion du bloc (navigation interne sur
+   téléphone : l'animation passe de « d'origine » au réglage mobile une fois
+   la page montée). Sans animation, ces éléments retombaient sur leur style de
+   départ, opacity 0 : « Bienvenue » ne réapparaissait plus en revenant sur
+   l'accueil. Sélecteur entièrement :global() (« :global(.a) .b » ne garde que
+   « .a ») ; classe doublée pour dépasser « .admin-animate .hero-…[data-v] ». */
+:global(.bloc-anim-controlee .block-bienvenue.block-bienvenue .hero-bienvenue-char),
+:global(.bloc-anim-controlee .block-bienvenue.block-bienvenue .hero-subtitle),
+:global(.bloc-anim-controlee .block-bienvenue.block-bienvenue .hero-socials) {
+    animation-name: none;
+    opacity: 1;
+    transform: none;
 }
 
 /* Fallback: in admin mode or when admin-animate class is present, trigger standard animations immediately */
@@ -270,7 +291,8 @@ function getLetterVars(i) {
         min-height: 400px;
     }
     .hero-bienvenue-portal {
-        font-size: clamp(18px, 7vw, 36px);
+        /* Jamais plus que la taille réglée, jamais plus large que l'écran */
+        font-size: min(var(--bienvenue-taille, 36px), 9vw);
         letter-spacing: 0.01em;
     }
     .hero-bienvenue-char {
@@ -292,7 +314,7 @@ function getLetterVars(i) {
         min-height: 320px;
     }
     .hero-bienvenue-portal {
-        font-size: clamp(14px, 6.5vw, 28px);
+        font-size: min(var(--bienvenue-taille, 28px), 10vw);
         letter-spacing: 0;
     }
     .hero-subtitle {

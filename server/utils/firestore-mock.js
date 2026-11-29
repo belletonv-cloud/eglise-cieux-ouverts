@@ -126,6 +126,19 @@ function defaultPages() {
       { id: 'tb-stats', type: 'stats', props: {} },
       { id: 'tb-iconGrid', type: 'iconGrid', props: {} },
       { id: 'tb-quote', type: 'quote', props: {} },
+      { id: 'tb-bandeau', type: 'bandeau', props: {} },
+      { id: 'tb-inscriptionAlpha', type: 'inscriptionAlpha', props: {} },
+      { id: 'tb-evenements', type: 'evenements', props: {} },
+      { id: 'tb-sectionTitle', type: 'sectionTitle', props: {} },
+      { id: 'tb-callToAction', type: 'callToAction', props: { secondaryLabel: 'En savoir plus', secondaryLink: '/messages' } },
+      { id: 'tb-infosPratiques', type: 'infosPratiques', props: {} },
+      { id: 'tb-temoignages', type: 'temoignages', props: { items: [{ quote: 'Premier témoignage de test.', name: 'Anne', role: 'Membre', photo: '/test-img.gif' }, { quote: 'Second témoignage de test.', name: 'Paul', role: '', photo: '' }] } },
+      { id: 'tb-colonnes', type: 'colonnes', props: {} },
+      { id: 'tb-compteARebours', type: 'compteARebours', props: {} },
+      { id: 'tb-don', type: 'don', props: {} },
+      { id: 'tb-virement', type: 'virement', props: {} },
+      { id: 'tb-audio', type: 'audio', props: {} },
+      { id: 'tb-diaporama', type: 'diaporama', props: { agenda: false, items: [{ image: '/test-img.gif', alt: 'Affiche de test', fin: '' }] } },
       { id: 'tb-footer', type: 'footer', props: {} },
     ],
   },
@@ -151,11 +164,11 @@ export function resetMock() {
   CONTACTS = {}
   VERSIONS = {}
   SETTINGS = { config: { contactEmails: ['belletonv@gmail.com'] } }
-  EMAIL_QUOTA = { month: null, count: 0 }
   ADMIN_USERS = [{ email: 'ci-admin@tests.fr', role: 'admin' }]
   MENU = { menuItems: null, menuBgImage: '' }
   FOOTER = null
   TACHES = {}
+  VR_REGLAGES = null
 }
 
 export function getPages() {
@@ -275,27 +288,20 @@ export function getSettings() {
   return SETTINGS.config ? JSON.parse(JSON.stringify(SETTINGS.config)) : { contactEmails: ['belletonv@gmail.com'] }
 }
 
+// Réglages du mode VR (settings/vr) : null = jamais enregistrés.
+let VR_REGLAGES = null
+export function getVrReglages() {
+  return VR_REGLAGES ? JSON.parse(JSON.stringify(VR_REGLAGES)) : null
+}
+export function setVrReglages(data) {
+  VR_REGLAGES = JSON.parse(JSON.stringify(data))
+}
+
 export function setSettings(data) {
   SETTINGS.config = JSON.parse(JSON.stringify(data))
   return { success: true }
 }
 
-// Mock du quota d'envoi d'emails (collection 'settings', document 'emailQuota')
-// Compteur mensuel remis à zéro à chaque changement de mois (format 'YYYY-MM').
-let EMAIL_QUOTA = { month: null, count: 0 }
-
-export function getEmailQuota() {
-  return JSON.parse(JSON.stringify(EMAIL_QUOTA))
-}
-
-export function incrementEmailQuota() {
-  const month = new Date().toISOString().slice(0, 7)
-  if (EMAIL_QUOTA.month !== month) {
-    EMAIL_QUOTA = { month, count: 0 }
-  }
-  EMAIL_QUOTA.count++
-  return JSON.parse(JSON.stringify(EMAIL_QUOTA))
-}
 
 // Mock des comptes admin (collection 'settings', document 'admins').
 // L'utilisateur mock CI (voir plugins/auth-mock.client.ts) est admin par

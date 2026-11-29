@@ -1,5 +1,5 @@
 <template>
-    <div class="admin-toolbar">
+    <div class="admin-toolbar" :class="{ 'admin-toolbar-telephone': ecranTelephone }">
         <div class="admin-toolbar-left">
             <span class="admin-badge">Mode édition</span>
             <select
@@ -100,6 +100,56 @@
                     </template>
                     <template v-else-if="!isAdminUser" />
                     <template v-else>
+                        <button
+                            class="admin-btn admin-btn-add-block"
+                            @click="() => { loadTemplates(); showBlockPicker = true }"
+                            title="Ajouter un bloc à la page"
+                        >
+                            ＋<span class="admin-btn-add-label"> Bloc</span>
+                        </button>
+                        <button
+                            class="admin-btn admin-btn-save"
+                            :class="{ 'a-sauvegarder': hasAnyUnsavedChanges && !saving }"
+                            @click="saveChanges"
+                            :disabled="saving"
+                            title="Sauvegarder les modifications"
+                        >
+                            <template v-if="ecranTelephone">{{ saving ? "…" : "💾" }}</template>
+                            <template v-else>{{ saving ? "Sauvegarde..." : "Sauvegarder" }}</template>
+                        </button>
+                        <!-- Sur téléphone, la barre ne peut pas tout aligner : les
+                             outils secondaires passent dans un menu déroulant. Sur
+                             ordinateur ce conteneur est `display: contents`, donc
+                             invisible pour la mise en page. -->
+                        <button
+                            v-if="ecranTelephone"
+                            class="admin-btn admin-btn-secondary admin-btn-plus"
+                            :aria-expanded="menuPlusOuvert ? 'true' : 'false'"
+                            aria-label="Autres outils"
+                            title="Autres outils"
+                            @click="menuPlusOuvert = !menuPlusOuvert"
+                        >
+                            {{ menuPlusOuvert ? "✕" : "☰" }}<span v-if="(unresolvedCommentCount || 0) + (unreadContactCount || 0)" class="admin-plus-dot"></span>
+                        </button>
+                        <div
+                            class="admin-toolbar-plus"
+                            :class="{ ouvert: menuPlusOuvert }"
+                            @click="onClicMenuPlus"
+                        >
+                        <!-- Sélecteur d'appareil : sur téléphone, la barre n'a plus
+                             la place pour les trois boutons du centre. -->
+                        <div v-if="ecranTelephone" class="admin-device-menu" role="group" aria-label="Aperçu par appareil">
+                            <button
+                                v-for="d in ['desktop', 'tablet', 'mobile']"
+                                :key="d"
+                                class="admin-device-menu-btn"
+                                :class="{ active: previewDevice === d }"
+                                :aria-pressed="previewDevice === d ? 'true' : 'false'"
+                                @click="setDevice(d)"
+                            >
+                                <span>{{ deviceIcon(d) }}</span>{{ deviceLabel(d) }}
+                            </button>
+                        </div>
                         <span
                             class="admin-save-status preview-mode"
                             v-if="previewingVersion"
@@ -125,21 +175,6 @@
                             alt="Photo profil"
                         />
                         <span v-else class="admin-user">{{ user.email }}</span>
-                        <button
-                            class="admin-btn admin-btn-add-block"
-                            @click="() => { loadTemplates(); showBlockPicker = true }"
-                            title="Ajouter un bloc à la page"
-                        >
-                            ＋ Bloc
-                        </button>
-                        <button
-                            class="admin-btn"
-                            @click="saveChanges"
-                            :disabled="saving"
-                            title="Sauvegarder les modifications"
-                        >
-                            {{ saving ? "Sauvegarde..." : "Sauvegarder" }}
-                        </button>
                         <button
                             v-if="previewingVersion"
                             class="admin-btn admin-btn-preview-cancel admin-btn-compact"
@@ -203,6 +238,13 @@
                         </button>
                         <button
                             class="admin-btn admin-btn-secondary admin-btn-compact"
+                            @click="showSalleVR = true"
+                            title="Salle de prière VR (page cachée /vr)"
+                        >
+                            <span class="icon">🥽</span><span class="label">Salle VR</span>
+                        </button>
+                        <button
+                            class="admin-btn admin-btn-secondary admin-btn-compact"
                             @click="showTaches = true"
                             title="Tableau des tâches — qui fait quoi"
                         >
@@ -215,6 +257,7 @@
                         >
                             Quitter
                         </button>
+                        </div>
                     </template>
                 </template>
                 <template v-else>
@@ -240,17 +283,45 @@
 
     <div
         class="admin-sidebar-overlay"
-        v-if="sidebarBlock && user"
+        v-if="panneauVisible"
         @click="positioningElementId ? stopPositioning() : closeSidebar()"
     ></div>
-    <div class="admin-sidebar" v-if="sidebarBlock && user" :class="{ 'positioning-mode': positioningElementId }">
+    <!-- Sur téléphone, toucher un bloc le sélectionne sans ouvrir le panneau :
+         un simple effleurement en faisant défiler la page ouvrait ce grand
+         panneau à tout bout de champ. On l'ouvre explicitement d'ici. -->
+    <div v-if="pastillePanneau" class="admin-pastille-panneau">
+        <button class="admin-pastille-ouvrir" @click="ouvrirPanneau">
+            ✎ Modifier : {{ getBlockLabel(sidebarBlock.type) }}
+        </button>
+        <button class="admin-pastille-fermer" aria-label="Désélectionner" @click="closeSidebar">✕</button>
+    </div>
+    <div class="admin-sidebar" v-if="panneauVisible" :class="{ 'positioning-mode': positioningElementId, [`sidebar-${sidebarNiveau}`]: ecranTelephone }">
         <div class="admin-sidebar-header">
             <h3>{{ getBlockLabel(sidebarBlock.type) }}</h3>
-            <button class="admin-close-btn" @click="closeSidebar">
+            <template v-if="ecranTelephone">
+                <button
+                    class="admin-close-btn admin-reduire-btn"
+                    title="Réduire le panneau pour voir la page"
+                    aria-label="Réduire le panneau"
+                    :disabled="sidebarNiveau === 'bas'"
+                    @click="changerNiveauPanneau(-1)"
+                >▾</button>
+                <button
+                    class="admin-close-btn admin-agrandir-btn"
+                    title="Agrandir le panneau"
+                    aria-label="Agrandir le panneau"
+                    :disabled="sidebarNiveau === 'haut'"
+                    @click="changerNiveauPanneau(1)"
+                >▴</button>
+            </template>
+            <button class="admin-close-btn" @click="closeSidebar" aria-label="Fermer">
                 ✕
             </button>
         </div>
         <div class="admin-sidebar-body">
+            <p v-if="editingFooter && previewDevice !== 'desktop'" class="admin-responsive-hint admin-footer-all-devices">
+                ℹ Le pied de page est commun à tous les formats : ce que tu changes ici s'applique aussi sur ordinateur et tablette/mobile.
+            </p>
             <div v-if="!editingFooter" class="admin-responsive-panel">
                 <p class="admin-responsive-label">Visible sur {{ deviceLabel(previewDevice) }}</p>
                 <button
@@ -288,6 +359,9 @@
                         Réinitialiser ({{ deviceLabel(previewDevice) }})
                     </button>
                 </div>
+                <p v-else-if="ecranTelephone" class="admin-responsive-hint">
+                    Choisis Tablette/Mobile dans le menu ☰ pour régler chaque format.
+                </p>
                 <p v-else class="admin-responsive-hint">
                     Choisis Tablette/Mobile dans la barre du haut pour régler chaque format.
                 </p>
@@ -417,16 +491,17 @@
                     @click="moveBlock(sidebarBlock.id, -1)"
                     title="Monter"
                 >
-                    ↑
+                    ↑<span class="admin-action-legende">Monter</span>
                 </button>
                 <button
                     class="admin-action-btn"
                     @click="moveBlock(sidebarBlock.id, 1)"
                     title="Descendre"
                 >
-                    ↓
+                    ↓<span class="admin-action-legende">Descendre</span>
                 </button>
                 <button
+                    v-if="!ecranTelephone"
                     class="admin-action-btn admin-action-duplicate"
                     @click="duplicateBlock(sidebarBlock.id)"
                     title="Dupliquer"
@@ -434,18 +509,20 @@
                     📋
                 </button>
                 <button
+                    v-if="!ecranTelephone"
                     class="admin-action-btn admin-action-template"
                     @click="openTemplateModal"
-                    title="Sauvegarder template"
+                    title="Enregistrer ce bloc comme modèle réutilisable (n'enregistre pas la page)"
+                    aria-label="Enregistrer ce bloc comme modèle"
                 >
-                    💾
+                    💾<span class="admin-action-legende">Modèle</span>
                 </button>
                 <button
                     class="admin-action-btn admin-action-danger"
                     @click="removeBlock(sidebarBlock.id)"
                     title="Supprimer"
                 >
-                    🗑
+                    🗑<span class="admin-action-legende">Supprimer</span>
                 </button>
             </div>
         </div>
@@ -485,6 +562,47 @@
                             <span class="block-picker-icon">{{ bt.icon }}</span>
                             <span class="block-picker-label">{{ bt.label }}</span>
                         </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </Teleport>
+
+    <Teleport to="body">
+        <div v-if="confirmation" class="version-modal-overlay admin-confirm-overlay" @click.self="repondreConfirmation(false)">
+            <div class="version-modal block-picker-modal admin-modele-modal" role="alertdialog" aria-modal="true">
+                <div class="version-modal-body">
+                    <p class="admin-confirm-message">{{ confirmation.message }}</p>
+                    <div class="admin-modele-actions">
+                        <button class="admin-btn" @click="repondreConfirmation(false)">Annuler</button>
+                        <button class="admin-btn admin-confirm-ok" @click="repondreConfirmation(true)">Supprimer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </Teleport>
+
+    <!-- Enregistrer le bloc comme modèle (remplace prompt/confirm natifs) -->
+    <Teleport to="body">
+        <div v-if="showSaveTemplate" class="version-modal-overlay" @click.self="showSaveTemplate = false">
+            <div class="version-modal block-picker-modal admin-modele-modal">
+                <div class="version-modal-header">
+                    <div>
+                        <h3>Enregistrer comme modèle</h3>
+                        <p class="block-picker-subtitle">Garde ce bloc pour le réutiliser plus tard. La page n'est pas enregistrée.</p>
+                    </div>
+                    <button class="version-modal-close" @click="showSaveTemplate = false" title="Fermer">✕</button>
+                </div>
+                <div class="version-modal-body">
+                    <label class="admin-modele-label" for="admin-modele-nom">Nom du modèle</label>
+                    <input id="admin-modele-nom" v-model="templateName" class="admin-modele-input" type="text" @keyup.enter="confirmSaveTemplate" />
+                    <label class="admin-modele-partage">
+                        <input type="checkbox" v-model="templateShare" />
+                        Le partager avec les autres administrateurs
+                    </label>
+                    <div class="admin-modele-actions">
+                        <button class="admin-btn" @click="showSaveTemplate = false">Annuler</button>
+                        <button class="admin-btn admin-btn-save" :disabled="!templateName.trim()" @click="confirmSaveTemplate">Enregistrer le modèle</button>
                     </div>
                 </div>
             </div>
@@ -755,6 +873,17 @@
                             :class="{ active: contactMessageFilter === 'unread' }"
                             @click="contactMessageFilter = 'unread'"
                         >Non lus ({{ unreadContactCount }})</button>
+                        <button
+                            class="filter-btn"
+                            :class="{ active: contactMessageFilter === 'alpha' }"
+                            @click="contactMessageFilter = 'alpha'"
+                        >Inscrits Alpha ({{ alphaInscrits.length }})</button>
+                        <button
+                            v-if="alphaInscrits.length"
+                            class="filter-btn"
+                            @click="exporterInscritsAlpha"
+                            title="Télécharger la liste des inscrits au format CSV"
+                        >⬇ Export CSV</button>
                     </div>
                     <div v-if="!contactMessagesLoading && contactMessages.length > 0" class="contact-sort">
                         <label>Tri:</label>
@@ -777,7 +906,7 @@
                             <div class="version-item-row">
                                 <div class="version-info">
                                     <span class="version-date">{{ new Date(m.createdAt).toLocaleString('fr-FR') }}</span>
-                                    <span class="version-author">{{ m.prenom }} {{ m.nom }} — <a :href="`mailto:${m.email}`">{{ m.email }}</a>{{ m.ville ? ' — ' + m.ville : '' }}{{ m.newsletter ? ' — 📧 Newsletter' : '' }}</span>
+                                    <span class="version-author">{{ m.prenom }} {{ m.nom }} — <a :href="`mailto:${m.email}`">{{ m.email }}</a>{{ m.ville ? ' — ' + m.ville : '' }}{{ m.parcours ? ' — 📝 Inscription Alpha : ' + m.parcours : '' }}{{ m.telephone ? ' — 📞 ' + m.telephone : '' }}{{ m.adresse ? ' — 🏠 ' + m.adresse : '' }}{{ m.newsletter ? ' — 📧 Newsletter' : '' }}</span>
                                     <div class="version-meta">{{ m.message }}</div>
                                 </div>
                                 <div class="version-actions">
@@ -834,6 +963,28 @@
         </div>
     </Teleport>
 
+    <!-- Modale Salle de prière VR (page cachée /vr) -->
+    <Teleport to="body" v-if="showSalleVR">
+        <div class="settings-modal-overlay" @click.self="showSalleVR = false">
+            <div class="settings-modal salle-vr-modal" role="dialog" aria-modal="true" aria-labelledby="salle-vr-titre">
+                <div class="settings-modal-header">
+                    <h2 id="salle-vr-titre">🥽 Salle de prière VR</h2>
+                    <button class="close-btn" @click="showSalleVR = false" title="Fermer">✕</button>
+                </div>
+                <div class="settings-modal-body">
+                    <ReglagesVR ref="reglagesVR" :jeton="getFirebaseToken" />
+                </div>
+                <div class="settings-modal-footer">
+                    <a class="btn-cancel salle-vr-ouvrir" href="/vr" target="_blank" rel="noopener">Ouvrir la salle ↗</a>
+                    <button class="btn-cancel" @click="showSalleVR = false">Annuler</button>
+                    <button class="btn-save" @click="enregistrerSalleVR" :disabled="salleVRSaving">
+                        {{ salleVRSaving ? 'Sauvegarde...' : 'Sauvegarder' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </Teleport>
+
     <!-- Modale Configuration -->
     <Teleport to="body" v-if="showSettings">
         <div class="settings-modal-overlay" @click.self="showSettings = false">
@@ -853,19 +1004,35 @@
                         ></textarea>
                         <p class="settings-hint">Un ou plusieurs emails, séparés par une virgule ou un retour à la ligne. Chacun recevra les messages du formulaire de contact.</p>
                     </div>
-                    <div class="settings-field" v-if="emailQuota">
-                        <label>Quota d'envoi d'emails ({{ emailQuota.month || 'ce mois' }})</label>
-                        <div class="quota-bar-wrap">
-                            <div class="quota-bar">
-                                <div class="quota-bar-fill" :class="quotaLevelClass" :style="{ width: quotaPercent + '%' }"></div>
-                            </div>
-                            <span class="quota-text">{{ emailQuota.count }}/{{ emailQuota.limit }}</span>
+                    <div class="settings-field">
+                        <label>Adresse de la page de dons</label>
+                        <div class="settings-adresse-dons">
+                            <span class="settings-adresse-prefixe">/</span>
+                            <input
+                                v-model="adresseDonsForm"
+                                type="text"
+                                maxlength="60"
+                                class="settings-input"
+                                placeholder="dons"
+                                aria-describedby="adresse-dons-aide"
+                            />
                         </div>
-                        <p v-if="quotaPercent >= 100" class="settings-hint quota-warning">
-                            Quota atteint : les nouveaux messages restent visibles dans l'admin mais aucun email ne sera envoyé jusqu'au mois prochain. Si cette limite est gênante, une formule Resend supérieure permet d'augmenter le quota.
+                        <p id="adresse-dons-aide" class="settings-hint">Les visiteurs qui ouvrent l'ancienne adresse sont redirigés vers la nouvelle. Le contenu de la page est déplacé avec elle.</p>
+                    </div>
+                    <div class="settings-field" v-if="etatEmail">
+                        <label>Envoi des emails</label>
+                        <p v-if="etatEmail.configured" class="settings-hint email-etat email-etat-ok">
+                            ✅ Actif{{ etatEmail.fromEmailValeur ? ` : les messages partent de ${etatEmail.fromEmailValeur}` : '' }}.
                         </p>
-                        <p v-else-if="quotaPercent >= 80" class="settings-hint quota-warning">
-                            Le quota d'envoi mensuel approche de sa limite.
+                        <p v-else class="settings-hint email-etat email-etat-ko">
+                            ⚠️ Pas configuré : les messages restent visibles dans 📬 Messages, mais aucun email n'est envoyé. Il manque {{ manquesEmail }} dans les variables Cloudflare (Mailjet).
+                        </p>
+                        <button type="button" class="settings-test-email-btn" :disabled="testEmailEnCours" @click="envoyerEmailTest">
+                            {{ testEmailEnCours ? 'Envoi…' : 'Envoyer un email de test' }}
+                        </button>
+                        <p v-if="testEmail" class="settings-hint test-email-resultat" :class="testEmail.ok ? 'email-etat-ok' : 'email-etat-ko'">
+                            <template v-if="testEmail.ok">✅ Email de test envoyé à {{ testEmail.destinataires.join(', ') }}. Vérifie aussi les spams.</template>
+                            <template v-else>❌ {{ testEmail.explication }}<br><small>{{ testEmail.erreur }}</small></template>
                         </p>
                     </div>
                     <div class="settings-field">
@@ -878,6 +1045,17 @@
                             Masquer la page Événements si aucun événement à venir
                         </label>
                         <p class="settings-hint">La page et le lien de menu seront masqués du site public tant qu'aucun événement n'est prévu. Toujours visible en mode admin.</p>
+                    </div>
+                    <div class="settings-field">
+                        <label class="settings-checkbox-label">
+                            <input
+                                v-model="settingsForm.espaceMembre"
+                                type="checkbox"
+                                class="settings-checkbox"
+                            />
+                            Activer l'espace membre (comptes)
+                        </label>
+                        <p class="settings-hint">Décoché : le lien « Espace membre », la page /membre, la création de compte et les candidatures du bloc Louange sont retirés du site public.</p>
                     </div>
                     <div class="settings-field">
                         <label>Ordre des onglets de l'espace membre (/membre)</label>
@@ -922,6 +1100,39 @@
                             @click="socialLinksForm.push({ platform: 'instagram', url: '' })"
                         >+ Ajouter un réseau</button>
                     </div>
+                    <div class="settings-field youtube-paroles">
+                        <label>Recherche dans les paroles des prédications</label>
+                        <p class="settings-hint">Page cachée <code>/messages?recherche</code> : avec la chaîne YouTube connectée, on peut y chercher un mot dans ce qui est dit, et ouvrir la vidéo au bon moment.</p>
+                        <p v-if="!etatYoutube" class="settings-hint">Chargement…</p>
+                        <template v-else>
+                            <p v-if="!etatYoutube.configure" class="settings-hint youtube-etat youtube-etat-ko">
+                                ⚠️ À régler d'abord dans Cloudflare Pages (Production) : NUXT_YOUTUBE_OAUTH_CLIENT_ID et NUXT_YOUTUBE_OAUTH_CLIENT_SECRET.
+                            </p>
+                            <template v-else-if="!etatYoutube.connecte">
+                                <p class="settings-hint">Chaîne non connectée.</p>
+                                <button type="button" class="settings-test-email-btn" :disabled="youtubeEnCours" @click="connecterYoutube">Connecter la chaîne YouTube</button>
+                            </template>
+                            <template v-else>
+                                <p class="settings-hint youtube-etat youtube-etat-ok">
+                                    ✅ Chaîne connectée : paroles disponibles pour {{ etatYoutube.avecParoles }} vidéo{{ etatYoutube.avecParoles > 1 ? 's' : '' }}<template v-if="etatYoutube.restantes">, {{ etatYoutube.restantes }} encore à traiter</template>.
+                                </p>
+                                <p v-if="etatYoutube.pauseQuota" class="settings-hint">
+                                    Limite quotidienne de YouTube atteinte : la suite reprendra seule après {{ new Date(etatYoutube.pauseQuota).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }}, au fil des visites.
+                                </p>
+                                <div class="youtube-actions">
+                                    <button
+                                        v-if="etatYoutube.restantes && !etatYoutube.pauseQuota"
+                                        type="button"
+                                        class="settings-test-email-btn"
+                                        :disabled="youtubeEnCours"
+                                        @click="recupererSousTitres"
+                                    >{{ youtubeEnCours ? 'Récupération en cours…' : 'Récupérer les sous-titres' }}</button>
+                                    <button type="button" class="youtube-deconnecter" :disabled="youtubeEnCours" @click="deconnecterYoutube">Déconnecter</button>
+                                </div>
+                            </template>
+                            <p v-if="etatYoutube.derniereErreur" class="settings-hint youtube-etat youtube-etat-ko">{{ etatYoutube.derniereErreur }}</p>
+                        </template>
+                    </div>
                 </div>
                 <div class="settings-modal-footer">
                     <button class="btn-cancel" @click="showSettings = false">Annuler</button>
@@ -955,10 +1166,12 @@ import {
     onAuthStateChanged,
 } from "firebase/auth";
 import { BLOCK_TYPES, ANIMATIONS, HARDCODED_SLUGS } from "~/utils/blockTypes.js";
+import ReglagesVR from "~/components/admin/ReglagesVR.vue";
 import { SOCIAL_ICONS } from "~/utils/socialIcons.js";
+import { uploadImage, listUploadedImages } from "~/utils/imageUpload.js";
 import { useToast } from '~/composables/useToast'
 
-const { socialLinks: liveSocialLinks, memberTabOrder: liveMemberTabOrder } = useSiteSettings()
+const { socialLinks: liveSocialLinks, memberTabOrder: liveMemberTabOrder, espaceMembre: liveEspaceMembre, hideEventsPageIfEmpty: liveHideEventsPageIfEmpty } = useSiteSettings()
 
 const { showToast } = useToast()
 
@@ -1017,6 +1230,7 @@ const HARDCODED_PAGE_OPTIONS = [
     { slug: 'messages', label: 'Messages' },
     { slug: 'event-list', label: 'Événements' },
     { slug: 'agenda', label: 'Agenda' },
+    { slug: 'dons', label: 'Dons' },
 ]
 
 // Le menu déroulant de sélection de page listait les pages système dans un
@@ -1035,9 +1249,15 @@ const orderedPageOptions = computed(() => {
     const seen = new Set()
     function walk(items) {
         for (const item of items || []) {
+            const depuisLien = item.to === '/' ? 'accueil' : String(item.to || '').replace(/^\//, '')
             const slug = item.pageSlug || (HARDCODED_SLUGS.includes(item.id) ? item.id : null)
+                || (bySlug.has(depuisLien) ? depuisLien : null)
             if (slug && bySlug.has(slug) && !seen.has(slug)) {
-                ordered.push(bySlug.get(slug))
+                // Pages système : le libellé suit celui du menu (renommé dans
+                // l'éditeur de menu), pas le nom figé dans le code.
+                const page = bySlug.get(slug)
+                const libelle = HARDCODED_SLUGS.includes(slug) && item.label ? item.label : page.label
+                ordered.push({ ...page, label: libelle })
                 seen.add(slug)
             }
             if (item.children?.length) walk(item.children)
@@ -1145,6 +1365,122 @@ function onExtraElementReplay() {
     const blockId = sidebarBlock.value.id
     nextTick(() => {
         document.dispatchEvent(new CustomEvent('replay-animation', { detail: { id: blockId } }))
+    })
+}
+
+// ─── Téléphone ───
+// Sous 768 px, la barre d'outils, la sidebar et l'aperçu par appareil sont
+// repensés pour le tactile (voir les styles `admin-toolbar-telephone`).
+const ecranTelephone = ref(false)
+const menuPlusOuvert = ref(false)
+// Hauteur du panneau d'un bloc sur téléphone : « bas » (en-tête et actions
+// seulement, toute la page visible), « moyen » (60 % de l'écran) ou « haut »
+// (plein écran, pour les longs formulaires).
+const NIVEAUX_PANNEAU = ['bas', 'moyen', 'haut']
+const sidebarNiveau = ref('moyen')
+function changerNiveauPanneau(delta) {
+    const i = NIVEAUX_PANNEAU.indexOf(sidebarNiveau.value) + delta
+    sidebarNiveau.value = NIVEAUX_PANNEAU[Math.max(0, Math.min(NIVEAUX_PANNEAU.length - 1, i))]
+    clearTimeout(timerApercu)
+}
+// Aperçu d'une animation : le bloc qui s'anime doit se voir. Sur téléphone il
+// était masqué par le panneau (60 % de l'écran) ; sur ordinateur, il pouvait
+// être hors de l'écran, la page n'ayant pas défilé jusqu'à lui. L'aperçu dure
+// ~1,4 s : on réduit le panneau le temps de le jouer, puis on le rétablit.
+let timerApercu = null
+function montrerApercuAnimation(e) {
+    const id = e?.detail?.id
+    const el = id && document.querySelector(`.block-wrapper[data-block-id="${CSS.escape(id)}"]`)
+    if (!el) return
+    const hautBarre = 48 + (ecranTelephone.value ? 8 : 0)
+    const r = el.getBoundingClientRect()
+    const bas = window.innerHeight - (ecranTelephone.value ? 140 : 0)
+    if (r.top < hautBarre + 4 || r.top > bas - 80) {
+        const cible = r.height < bas - hautBarre
+            ? window.scrollY + r.top - hautBarre - ((bas - hautBarre - r.height) / 2)
+            : window.scrollY + r.top - hautBarre
+        window.scrollTo({ top: Math.max(0, cible), behavior: 'auto' })
+    }
+    if (!ecranTelephone.value || sidebarNiveau.value === 'bas') return
+    const avant = sidebarNiveau.value
+    sidebarNiveau.value = 'bas'
+    clearTimeout(timerApercu)
+    timerApercu = setTimeout(() => {
+        if (sidebarNiveau.value === 'bas') sidebarNiveau.value = avant
+    }, 2000)
+}
+let mqTelephone = null
+function onChangeEcran() {
+    ecranTelephone.value = !!mqTelephone?.matches
+    if (!ecranTelephone.value) menuPlusOuvert.value = false
+}
+// Un clic sur un bouton du menu « ☰ » ouvre sa modale : on referme le menu.
+function onClicMenuPlus(e) {
+    if (e.target.closest && e.target.closest('button')) menuPlusOuvert.value = false
+}
+// Safari iOS zoome sur tout champ dont la police fait moins de 16 px, et ne
+// dézoome pas ensuite : la page reste décalée après chaque saisie. Les
+// champs de l'admin sont plus petits que ça. Bloquer le zoom à l'échelle 1
+// pendant l'admin seulement (le site public garde le zoom libre — RGAA).
+// `maximum-scale` ne suffit pas : Safari l'ignore pour le pincement (réglage
+// d'accessibilité). `touch-action: pan-x pan-y` et `gesturestart` le bloquent.
+let viewportOrigine = null
+let touchActionOrigine = null
+function bloquerGestePincement(e) { e.preventDefault() }
+function bloquerZoomSaisie(actif) {
+    const racine = document.documentElement
+    if (actif) {
+        if (touchActionOrigine === null) touchActionOrigine = racine.style.touchAction || ''
+        racine.style.touchAction = 'pan-x pan-y'
+        document.addEventListener('gesturestart', bloquerGestePincement)
+    } else {
+        if (touchActionOrigine !== null) racine.style.touchAction = touchActionOrigine
+        touchActionOrigine = null
+        document.removeEventListener('gesturestart', bloquerGestePincement)
+    }
+    const meta = document.querySelector('meta[name="viewport"]')
+    if (!meta) return
+    if (actif) {
+        if (viewportOrigine === null) viewportOrigine = meta.getAttribute('content') || ''
+        if (!/maximum-scale/.test(viewportOrigine)) meta.setAttribute('content', `${viewportOrigine}, maximum-scale=1`)
+    } else if (viewportOrigine !== null) {
+        meta.setAttribute('content', viewportOrigine)
+        viewportOrigine = null
+    }
+}
+const panneauMasque = ref(false)
+const panneauVisible = computed(() => {
+    if (!sidebarBlock.value || !user.value) return false
+    // Un élément libre en cours de placement a besoin du panneau (annuler/valider)
+    return !(ecranTelephone.value && panneauMasque.value && !positioningElementId.value)
+})
+const pastillePanneau = computed(() =>
+    !!sidebarBlock.value && !!user.value && ecranTelephone.value && panneauMasque.value && !positioningElementId.value,
+)
+function ouvrirPanneau() {
+    panneauMasque.value = false
+    amenerBlocDansLaVue(sidebarBlock.value?.id)
+}
+watch(() => sidebarBlock.value?.id, (id) => {
+    sidebarNiveau.value = 'moyen'
+    clearTimeout(timerApercu)
+    panneauMasque.value = !!id && ecranTelephone.value
+})
+watch(ecranTelephone, (tel) => { if (!tel) panneauMasque.value = false })
+// Sur téléphone la sidebar s'ouvre en panneau par le bas : on ramène le
+// bloc sélectionné dans la partie visible au-dessus, sinon on modifie à
+// l'aveugle un bloc caché sous le panneau.
+function amenerBlocDansLaVue(id) {
+    if (!id || !ecranTelephone.value || editingFooter.value) return
+    nextTick(() => {
+        const el = document.querySelector(`.block-wrapper[data-block-id="${CSS.escape(id)}"]`)
+        if (!el) return
+        const haut = 48 + 56
+        const r = el.getBoundingClientRect()
+        const zoneVisible = window.innerHeight * 0.4
+        if (r.top < haut - 4 || r.top > zoneVisible) {
+            window.scrollTo({ top: window.scrollY + r.top - haut, behavior: 'smooth' })
+        }
     })
 }
 
@@ -1299,7 +1635,7 @@ async function toggleCommentResolved(resolved) {
 }
 
 async function deleteActiveComment() {
-    if (!activeComment.value || !confirm('Supprimer cette demande ?')) return
+    if (!activeComment.value || !(await confirmer('Supprimer cette demande ?'))) return
     try {
         const token = await getFirebaseToken()
         const res = await fetch(`/api/comments/${activeComment.value.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
@@ -1359,7 +1695,7 @@ async function toggleGlobalCommentResolved(c) {
 }
 
 async function deleteGlobalComment(id) {
-    if (!confirm('Supprimer cette demande ?')) return
+    if (!(await confirmer('Supprimer cette demande ?'))) return
     try {
         const token = await getFirebaseToken()
         const res = await fetch(`/api/comments/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
@@ -1390,7 +1726,7 @@ watch(isAdminUser, (val) => { if (val) loadAdminList() }, { immediate: true })
 const showContactMessages = ref(false)
 const contactMessages = ref([])
 const contactMessagesLoading = ref(false)
-const contactMessageFilter = ref('all') // 'all' | 'unread'
+const contactMessageFilter = ref('all') // 'all' | 'unread' | 'alpha'
 const contactMessageSort = ref('date-desc') // 'date-desc', 'date-asc', 'sender'
 
 // L'archivage a été remplacé par une suppression définitive : il n'ajoutait
@@ -1403,11 +1739,38 @@ const inboxMessages = computed(() => contactMessages.value)
 const unreadContactCount = computed(() =>
   inboxMessages.value.filter(m => m.status !== 'read').length
 )
+const alphaInscrits = computed(() => contactMessages.value.filter(m => m.parcours))
+
+// Export CSV des inscrits Alpha (séparateur « ; » et BOM : s'ouvre
+// correctement dans Excel en français). Les cellules commençant par = + - @
+// sont préfixées d'une apostrophe, sinon Excel les exécute comme formule.
+function exporterInscritsAlpha() {
+  const cellule = (v) => {
+    let t = String(v ?? '').replace(/\r?\n/g, ' ')
+    if (/^[=+\-@]/.test(t)) t = "'" + t
+    return `"${t.replace(/"/g, '""')}"`
+  }
+  const lignes = [['Date', 'Parcours', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Adresse', 'Message']]
+  for (const m of [...alphaInscrits.value].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))) {
+    lignes.push([new Date(m.createdAt).toLocaleString('fr-FR'), m.parcours, m.prenom, m.nom, m.email, m.telephone, m.adresse, m.message])
+  }
+  const csv = '\ufeff' + lignes.map(l => l.map(cellule).join(';')).join('\r\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `inscrits-alpha-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 const newsletterSubscriberCount = computed(() => contactMessages.value.filter(m => m.newsletter === true).length)
 
 const filteredContactMessages = computed(() => {
   let filtered = inboxMessages.value
 
+  if (contactMessageFilter.value === 'alpha') {
+    filtered = filtered.filter(m => m.parcours)
+  }
   if (contactMessageFilter.value === 'unread') {
     filtered = filtered.filter(m => m.status !== 'read')
   }
@@ -1474,7 +1837,7 @@ const deletingContactId = ref(null)
 
 async function deleteContactMessage(message) {
     const qui = `${message.prenom} ${message.nom}`.trim() || message.email
-    if (!confirm(`Supprimer définitivement le message de ${qui} ?\n\nCette action est irréversible.`)) return
+    if (!(await confirmer(`Supprimer définitivement le message de ${qui} ? Cette action est irréversible.`))) return
 
     deletingContactId.value = message.id
     try {
@@ -1496,10 +1859,28 @@ async function deleteContactMessage(message) {
 
 // Settings
 const showSettings = ref(false)
-const settingsForm = ref({ hideEventsPageIfEmpty: false })
+const settingsForm = ref({ hideEventsPageIfEmpty: false, espaceMembre: false })
+const adresseDonsForm = ref('dons')
+// Salle de prière VR : fenêtre à part (bouton 🥽), document settings/vr.
+const reglagesVR = ref(null)
+const showSalleVR = ref(false)
+const salleVRSaving = ref(false)
+async function enregistrerSalleVR() {
+  salleVRSaving.value = true
+  try {
+    if (await reglagesVR.value?.enregistrer()) {
+      showToast('Salle de prière enregistrée', 'toast-success')
+      showSalleVR.value = false
+    } else showToast('Salle de prière non enregistrée : voir le message dans la fenêtre', 'toast-error')
+  } finally {
+    salleVRSaving.value = false
+  }
+}
 const contactEmailsText = ref('')
 const socialLinksForm = ref([])
-const emailQuota = ref(null)
+const etatEmail = ref(null)
+const testEmail = ref(null)
+const testEmailEnCours = ref(false)
 const settingsSaving = ref(false)
 
 const MEMBER_TAB_LABELS = { ressources: '📚 Ressources', demandes: '🙋 Demandes', evenements: '📅 Mes événements' }
@@ -1512,22 +1893,90 @@ function moveMemberTab(i, dir) {
     memberTabOrderForm.value = arr
 }
 
-const quotaPercent = computed(() => {
-  if (!emailQuota.value || !emailQuota.value.limit) return 0
-  return Math.min(100, Math.round((emailQuota.value.count / emailQuota.value.limit) * 100))
-})
-const quotaLevelClass = computed(() => {
-  if (quotaPercent.value >= 100) return 'quota-critical'
-  if (quotaPercent.value >= 80) return 'quota-warning-level'
-  return 'quota-ok'
+// Variables Mailjet absentes, nommées telles qu'à saisir dans Cloudflare.
+const manquesEmail = computed(() => {
+  const e = etatEmail.value || {}
+  return [
+    !e.apiKey && 'NUXT_MAILJET_API_KEY',
+    !e.apiSecret && 'NUXT_MAILJET_API_SECRET',
+    !e.fromEmail && 'NUXT_MAILJET_FROM_EMAIL',
+  ].filter(Boolean).join(', ')
 })
 
 watch(showSettings, async (show) => {
   if (show) {
     await loadSettings()
-    await loadEmailQuota()
+    testEmail.value = null
+    await chargerEtatEmail()
+    chargerEtatYoutube()
   }
 })
+
+// ── Chaîne YouTube : recherche dans les paroles (/messages?recherche) ──
+const etatYoutube = ref(null)
+const youtubeEnCours = ref(false)
+
+async function appelYoutube(chemin, methode = 'GET') {
+  const token = await getFirebaseToken()
+  const res = await fetch(`/api/admin/youtube/${chemin}`, {
+    method: methode,
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(60000),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`)
+  return data
+}
+
+async function chargerEtatYoutube() {
+  try {
+    etatYoutube.value = await appelYoutube('etat')
+  } catch (e) {
+    etatYoutube.value = { configure: true, connecte: false, derniereErreur: e.message || String(e) }
+  }
+}
+
+async function connecterYoutube() {
+  youtubeEnCours.value = true
+  try {
+    const { url } = await appelYoutube('connexion', 'POST')
+    // Page de Google, qui revient ensuite sur /api/youtube/oauth.
+    window.location.href = url
+  } catch (e) {
+    showToast(`Connexion impossible : ${e.message || e}`, 'toast-error')
+    youtubeEnCours.value = false
+  }
+}
+
+async function recupererSousTitres() {
+  youtubeEnCours.value = true
+  try {
+    // Quelques vidéos par appel ; on enchaîne tant qu'il en reste, que la
+    // modale est ouverte et que YouTube ne signale ni quota ni erreur.
+    for (let i = 0; i < 200 && showSettings.value; i++) {
+      const etat = await appelYoutube('indexer', 'POST')
+      etatYoutube.value = etat
+      if (!etat.restantes || etat.pauseQuota || etat.derniereErreur || !etat.connecte) break
+    }
+  } catch (e) {
+    etatYoutube.value = { ...(etatYoutube.value || {}), derniereErreur: e.message || String(e) }
+  } finally {
+    youtubeEnCours.value = false
+  }
+}
+
+async function deconnecterYoutube() {
+  if (!(await confirmer('Déconnecter la chaîne YouTube ? Les paroles déjà récupérées restent consultables.'))) return
+  youtubeEnCours.value = true
+  try {
+    await appelYoutube('connexion', 'DELETE')
+    await chargerEtatYoutube()
+  } catch (e) {
+    showToast(`Échec : ${e.message || e}`, 'toast-error')
+  } finally {
+    youtubeEnCours.value = false
+  }
+}
 
 async function loadSettings() {
   try {
@@ -1542,7 +1991,8 @@ async function loadSettings() {
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = await res.json()
-    settingsForm.value = { hideEventsPageIfEmpty: data.hideEventsPageIfEmpty === true }
+    settingsForm.value = { hideEventsPageIfEmpty: data.hideEventsPageIfEmpty === true, espaceMembre: data.espaceMembre === true }
+    adresseDonsForm.value = data.adresseDons || 'dons'
     contactEmailsText.value = (data.contactEmails || []).join(', ')
     socialLinksForm.value = Array.isArray(data.socialLinks) ? data.socialLinks.map(l => ({ ...l })) : []
     memberTabOrderForm.value = Array.isArray(data.memberTabOrder) && data.memberTabOrder.length === 3
@@ -1554,17 +2004,49 @@ async function loadSettings() {
   }
 }
 
-async function loadEmailQuota() {
+// Diagnostic de /api/health : dit si l'envoi Mailjet est en place, et à
+// un admin, depuis quelle adresse.
+// Traduit les refus Mailjet les plus courants en consigne à suivre.
+function expliquerErreurEmail(erreur) {
+  const e = String(erreur || '')
+  if (/not been validated|sender.*valid|validated/i.test(e)) return "L'adresse d'envoi n'est pas validée chez Mailjet : dans Mailjet → Senders & Domains, valide-la (lien reçu par email) ou mets dans NUXT_MAILJET_FROM_EMAIL une adresse déjà validée."
+  if (/HTTP 401|unauthorized|authenticat/i.test(e)) return 'Mailjet refuse la clé API ou la clé secrète : vérifie NUXT_MAILJET_API_KEY et NUXT_MAILJET_API_SECRET dans Cloudflare (sans espace en trop).'
+  if (/non configuré/i.test(e)) return "L'envoi n'est pas configuré : une variable Mailjet manque dans Cloudflare."
+  if (/Aucun email de destination/i.test(e)) return e
+  if (/abort|timeout/i.test(e)) return "Mailjet n'a pas répondu à temps. Réessaie dans un moment."
+  return "Mailjet a refusé l'envoi. Le détail ci-dessous indique la raison."
+}
+
+async function envoyerEmailTest() {
+  testEmailEnCours.value = true
+  testEmail.value = null
   try {
     const token = await getFirebaseToken()
-    const res = await fetch('/api/settings/email-quota', {
+    const res = await fetch('/api/settings/test-email', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`)
+    testEmail.value = { ...data, explication: expliquerErreurEmail(data.erreur) }
+  } catch (e) {
+    testEmail.value = { ok: false, destinataires: [], erreur: e.message || String(e), explication: "Le test n'a pas pu être lancé." }
+  } finally {
+    testEmailEnCours.value = false
+  }
+}
+
+async function chargerEtatEmail() {
+  try {
+    const token = await getFirebaseToken()
+    const res = await fetch('/api/health', {
       headers: { Authorization: `Bearer ${token}` },
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    emailQuota.value = await res.json()
+    etatEmail.value = (await res.json()).email || null
   } catch (e) {
-    console.error('[admin] load email quota failed:', e)
-    emailQuota.value = null
+    console.error('[admin] load email status failed:', e)
+    etatEmail.value = null
   }
 }
 
@@ -1583,7 +2065,7 @@ async function saveSettings() {
     const res = await fetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ ...settingsForm.value, contactEmails, socialLinks: socialLinksForm.value, memberTabOrder: memberTabOrderForm.value }),
+      body: JSON.stringify({ ...settingsForm.value, adresseDons: adresseDonsForm.value.trim(), contactEmails, socialLinks: socialLinksForm.value, memberTabOrder: memberTabOrderForm.value }),
     })
     if (!res.ok) {
       const body = await res.json().catch(() => null)
@@ -1593,6 +2075,8 @@ async function saveSettings() {
     // BlockBienvenue (state partagé useSiteSettings.js) sans recharger la page.
     liveSocialLinks.value = socialLinksForm.value.map(l => ({ ...l }))
     liveMemberTabOrder.value = [...memberTabOrderForm.value]
+    liveEspaceMembre.value = settingsForm.value.espaceMembre === true
+    liveHideEventsPageIfEmpty.value = settingsForm.value.hideEventsPageIfEmpty === true
     showToast('Configuration sauvegardée', 'toast-success')
     showSettings.value = false
   } catch (e) {
@@ -1619,7 +2103,7 @@ function toggleVersionExpand(id) {
 }
 
 async function deleteVersion(versionId) {
-    if (!confirm('Supprimer cette version ?')) return
+    if (!(await confirmer('Supprimer cette version ?'))) return
     deletingVersion.value = versionId
     try {
         const token = await getFirebaseToken()
@@ -1963,6 +2447,12 @@ onMounted(() => {
 
     document.addEventListener("keydown", onUndoRedoShortcut);
 
+    mqTelephone = window.matchMedia?.("(max-width: 768px)") || null
+    mqTelephone?.addEventListener?.("change", onChangeEcran)
+    document.addEventListener('replay-animation', montrerApercuAnimation)
+    onChangeEcran()
+    bloquerZoomSaisie(true)
+
     if (!customPages.value.length) loadCustomPages();
 });
 
@@ -1989,6 +2479,10 @@ onUnmounted(() => {
     if (unsubscribe) unsubscribe();
     clearTimeout(autoSaveTimer);
     document.removeEventListener("keydown", onUndoRedoShortcut);
+    mqTelephone?.removeEventListener?.("change", onChangeEcran);
+    document.removeEventListener('replay-animation', montrerApercuAnimation);
+    clearTimeout(timerApercu);
+    bloquerZoomSaisie(false);
 });
 
 const undoTooltip = computed(() => {
@@ -2144,17 +2638,9 @@ async function onAdminFileSelected(e) {
     if (!file || !import.meta.client) return;
     imagesLoading.value = true;
     try {
-        const {
-            getStorage,
-            ref: storageRef,
-            uploadBytes,
-            getDownloadURL,
-        } = await import("firebase/storage");
-        const storage = getStorage();
-        const path = `uploads/${Date.now()}_${file.name}`;
-        const r = storageRef(storage, path);
-        await uploadBytes(r, file);
-        const url = await getDownloadURL(r);
+        // Même chemin que la médiathèque : photo redimensionnée avant l'envoi
+        // (avant, le fichier partait tel quel, plusieurs Mo par photo).
+        const url = await uploadImage(file);
         if (sidebarBlock.value) {
             const key = fieldKeysWithImages.value[0];
             if (!key) return;
@@ -2186,7 +2672,12 @@ async function onAdminFileSelected(e) {
 const fieldKeysWithImages = computed(() => {
     if (!sidebarBlock.value) return [];
     const schema = sidebarSchema.value;
-    return schema.filter((f) => f.type === "image" || f.type === "images").map((f) => f.key);
+    // Un champ masqué (sans effet avec les réglages actuels) ne doit pas
+    // recevoir l'image téléversée.
+    const valeurs = sidebarBlock.value.props || {};
+    return schema
+        .filter((f) => (f.type === "image" || f.type === "images") && !f.hiddenWhen?.(valeurs))
+        .map((f) => f.key);
 });
 
 const fieldKeysImagesArray = computed(() => {
@@ -2199,16 +2690,7 @@ async function loadAdminUploadedImages() {
     if (!import.meta.client) return;
     imagesLoading.value = true;
     try {
-        const {
-            getStorage,
-            ref: storageRef,
-            listAll,
-            getDownloadURL,
-        } = await import("firebase/storage");
-        const storage = getStorage();
-        const listRef = storageRef(storage, "uploads");
-        const res = await listAll(listRef);
-        const urls = await Promise.all(res.items.map((i) => getDownloadURL(i)));
+        const urls = (await listUploadedImages()).map((i) => i.url);
         uploadedImages.value = urls;
     } catch (err) {
         console.error("Error loading images", err);
@@ -2263,17 +2745,36 @@ async function saveFooterChanges() {
     }
 }
 
-async function openTemplateModal() {
+// Confirmation dans la page (les boîtes natives du navigateur sont illisibles sur téléphone)
+const confirmation = ref(null)
+function confirmer(message) {
+    return new Promise((resolve) => { confirmation.value = { message, resolve } })
+}
+function repondreConfirmation(ok) {
+    const c = confirmation.value
+    confirmation.value = null
+    c?.resolve(ok)
+}
+
+const showSaveTemplate = ref(false)
+const templateName = ref('')
+const templateShare = ref(false)
+
+function openTemplateModal() {
     if (!sidebarBlock.value) return
-    const name = prompt("Nom du template :", "Template " + (sidebarBlock.value?.type || "inconnu"))
+    templateName.value = "Modèle " + getBlockLabel(sidebarBlock.value.type)
+    templateShare.value = false
+    showSaveTemplate.value = true
+}
+
+async function confirmSaveTemplate() {
+    const name = templateName.value.trim()
     if (!name) return
-    
-    // Ask if user wants to share with other admins
-    const share = confirm("Partager ce template avec les autres admins ?")
-    
+    const share = templateShare.value
+    showSaveTemplate.value = false
     try {
         await saveTemplateBlock(name, share)
-        showToast(`Template sauvé${share ? ' et partagé' : ''} !`, 'toast-success')
+        showToast(`Modèle enregistré${share ? ' et partagé' : ''} !`, 'toast-success')
     } catch (e) {
         showToast("Erreur : " + e.message, 'toast-error')
     }
@@ -2786,6 +3287,170 @@ async function saveChanges() {
     border-color: #3b82f6;
 }
 
+/* Sur ordinateur, le conteneur du menu « ☰ » n'existe pas pour la mise en
+   page : ses boutons restent alignés dans la barre comme avant. L'ordre
+   d'origine (statut et avatar avant « ＋ Bloc ») est rétabli par `order`. */
+.admin-toolbar-plus {
+    display: contents;
+}
+.admin-toolbar-right > .undo-redo-group { order: -2; }
+.admin-toolbar-plus > .admin-save-status,
+.admin-toolbar-plus > .admin-avatar,
+.admin-toolbar-plus > .admin-user { order: -1; }
+
+/* ─── Téléphone ─── */
+.admin-toolbar-telephone {
+    gap: 6px;
+    padding: 0 6px;
+}
+.admin-toolbar-telephone .admin-badge,
+.admin-toolbar-telephone .admin-toolbar-center {
+    display: none;
+}
+.admin-toolbar-telephone .admin-toolbar-left {
+    flex: 1;
+    min-width: 0;
+}
+.admin-toolbar-telephone .admin-page-select {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    font-size: 16px;
+}
+.admin-toolbar-telephone .admin-toolbar-right {
+    gap: 4px;
+}
+.admin-toolbar-telephone .undo-redo-group {
+    margin-right: 0;
+}
+.admin-toolbar-telephone .admin-icon-btn {
+    min-width: 34px;
+    height: 34px;
+    font-size: 1.15em;
+}
+.admin-toolbar-telephone .admin-toolbar-right > .admin-btn {
+    min-width: 40px;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 1.05em;
+}
+.admin-toolbar-telephone .admin-btn-add-label {
+    display: none;
+}
+.admin-pastille-panneau {
+    position: fixed;
+    left: 50%;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 9999;
+    display: flex;
+    max-width: calc(100vw - 24px);
+    border-radius: 999px;
+    overflow: hidden;
+    background: #1a1a2e;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+.admin-pastille-ouvrir,
+.admin-pastille-fermer {
+    min-height: 48px;
+    border: none;
+    background: none;
+    color: #fff;
+    font-size: 0.95em;
+    font-weight: 600;
+    cursor: pointer;
+}
+.admin-pastille-ouvrir {
+    padding: 0 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.admin-pastille-fermer {
+    min-width: 48px;
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+.admin-btn-save.a-sauvegarder {
+    box-shadow: 0 0 0 2px #fbbf24;
+}
+.admin-btn-plus {
+    position: relative;
+}
+.admin-plus-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+}
+.admin-toolbar-telephone .admin-toolbar-plus {
+    display: none;
+}
+.admin-toolbar-telephone .admin-toolbar-plus.ouvert {
+    position: fixed;
+    top: 52px;
+    right: 6px;
+    width: min(280px, calc(100vw - 12px));
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+    background: #1a1a2e;
+    border-radius: 10px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+.admin-toolbar-telephone .admin-toolbar-plus .admin-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 0.95em;
+    padding: 0 14px;
+    gap: 10px;
+}
+.admin-toolbar-telephone .admin-toolbar-plus .admin-btn-compact .label {
+    display: inline;
+}
+.admin-device-menu {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.admin-device-menu-btn {
+    flex: 1;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.72em;
+    cursor: pointer;
+}
+.admin-device-menu-btn.active {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+.admin-toolbar-telephone .admin-toolbar-plus .admin-save-status {
+    margin: 0 0 4px;
+    white-space: normal;
+}
+.admin-toolbar-telephone .admin-toolbar-plus .admin-avatar,
+.admin-toolbar-telephone .admin-toolbar-plus .admin-user {
+    display: none;
+}
+
 .contact-sort {
     display: flex;
     align-items: center;
@@ -2937,6 +3602,7 @@ async function saveChanges() {
     cursor: pointer;
     font-size: 1em;
 }
+.admin-action-legende { display: none; }
 .admin-action-btn:hover {
     background: #f5f5f5;
 }
@@ -2991,10 +3657,110 @@ async function saveChanges() {
     font-size: 0.9em;
     margin-top: 8px;
 }
+
+/* ─── Sidebar sur téléphone : panneau par le bas ───
+   Pleine largeur sur 60 % de l'écran : le bloc modifié reste visible
+   au-dessus (le watcher sur sidebarBlock le fait défiler à cet endroit).
+   « ▴ » l'agrandit en plein écran pour les longs formulaires. */
+@media (max-width: 768px) {
+    .admin-sidebar {
+        top: auto;
+        left: 0;
+        width: 100%;
+        height: 60dvh;
+        border-radius: 14px 14px 0 0;
+        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.2);
+        transition: height 0.2s ease;
+    }
+    .admin-sidebar.sidebar-haut {
+        height: calc(100dvh - 48px);
+        border-radius: 0;
+    }
+    /* Réduit : en-tête et actions seulement. Le corps reste dans la mise en
+       page (hauteur nulle, pas display: none) pour garder sa position de
+       défilement quand le panneau se rouvre. */
+    .admin-sidebar.sidebar-bas {
+        height: auto;
+    }
+    .admin-sidebar.sidebar-bas .admin-sidebar-body {
+        flex: 0 0 0;
+        min-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        overflow: hidden;
+    }
+    .admin-close-btn:disabled {
+        opacity: 0.3;
+    }
+    /* Pendant le placement d'un élément libre sur la page, on ne garde que
+       l'en-tête et les actions : le bloc doit être visible pour le déplacer. */
+    .admin-sidebar.positioning-mode {
+        height: auto;
+    }
+    .admin-sidebar.positioning-mode .admin-sidebar-body {
+        display: none;
+    }
+    .admin-sidebar-overlay {
+        background: rgba(0, 0, 0, 0.12);
+    }
+    .admin-sidebar-header {
+        padding: 8px 8px 8px 16px;
+        gap: 4px;
+    }
+    .admin-sidebar-header h3 {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .admin-close-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .admin-sidebar-footer {
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    }
+    .admin-action-btn {
+        min-height: 44px;
+    }
+    .admin-action-legende {
+        display: block;
+        font-size: 11px;
+        line-height: 1.1;
+    }
+    /* Modales : presque plein écran, sans marge perdue. */
+    .version-modal,
+    .settings-modal {
+        width: calc(100vw - 16px);
+        max-height: calc(100dvh - 24px);
+    }
+    .version-modal-close {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .block-picker-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .admin-mgr-add {
+        flex-wrap: wrap;
+    }
+    .admin-mgr-input {
+        flex: 1 1 100%;
+    }
+}
+
 </style>
 
 <style>
 /* Version history modal */
+.version-modal-overlay.admin-confirm-overlay { z-index: 100000; }
+.admin-confirm-message { margin: 0 0 14px; font-size: 16px; }
+.admin-confirm-ok { background: #c0392b; color: #fff; border-color: #c0392b; }
+.admin-modele-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.admin-modele-input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+.admin-modele-partage { display: flex; align-items: center; gap: 8px; margin: 14px 0; }
+.admin-modele-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .version-modal-overlay {
     position: fixed;
     top: 0;
@@ -3412,7 +4178,9 @@ async function saveChanges() {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 9999;
+    /* Au-dessus de la barre admin (z-index 10000), comme les autres modales :
+       à 9999, la barre recouvrait le titre et le bouton ✕ de la modale. */
+    z-index: 99999;
 }
 .settings-modal {
     background: white;
@@ -3466,6 +4234,15 @@ async function saveChanges() {
     border-radius: 4px;
     font-size: 14px;
     font-family: inherit;
+}
+.settings-adresse-dons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.settings-adresse-prefixe {
+    font-weight: 600;
+    opacity: 0.7;
 }
 .settings-input:focus {
     outline: none;
@@ -3560,41 +4337,47 @@ async function saveChanges() {
     opacity: 0.35;
     cursor: default;
 }
-.settings-hint.quota-warning {
-    color: #b45309;
-}
-.quota-bar-wrap {
+.youtube-actions {
     display: flex;
+    gap: 12px;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
 }
-.quota-bar {
-    flex: 1;
-    height: 8px;
-    border-radius: 4px;
-    background: #e5e7eb;
-    overflow: hidden;
+.youtube-deconnecter {
+    margin-top: 6px;
+    padding: 6px 4px;
+    border: 0;
+    background: none;
+    color: #b42318;
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
 }
-.quota-bar-fill {
-    height: 100%;
-    border-radius: 4px;
-    transition: width 0.2s ease;
+.settings-test-email-btn {
+    margin-top: 6px;
+    padding: 6px 12px;
+    border: 1px solid #064886;
+    border-radius: 6px;
+    background: #fff;
+    color: #064886;
+    font-size: 13px;
+    cursor: pointer;
 }
-.quota-bar-fill.quota-ok {
-    background: #22c55e;
+.settings-test-email-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
 }
-.quota-bar-fill.quota-warning-level {
-    background: #f59e0b;
-}
-.quota-bar-fill.quota-critical {
-    background: #ef4444;
-}
-.quota-text {
-    font-size: 12px;
+.test-email-resultat small {
     color: #6b7280;
-    white-space: nowrap;
-    min-width: 48px;
-    text-align: right;
+    word-break: break-word;
+}
+.settings-hint.email-etat-ok,
+.settings-hint.youtube-etat-ok {
+    color: #15803d;
+}
+.settings-hint.email-etat-ko,
+.settings-hint.youtube-etat-ko {
+    color: #b45309;
 }
 .settings-checkbox-label {
     display: flex;
@@ -3627,6 +4410,13 @@ async function saveChanges() {
 .btn-cancel {
     background: #e5e7eb;
     color: #374151;
+}
+/* « Ouvrir la salle » : lien à gauche du pied de la fenêtre Salle VR. */
+.salle-vr-ouvrir {
+    margin-right: auto;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
 }
 .btn-cancel:hover {
     background: #d1d5db;
@@ -3686,4 +4476,5 @@ async function saveChanges() {
         height: 52px;
     }
 }
+
 </style>
