@@ -535,6 +535,205 @@ MODELES_AFFICHES.push(
   },
 )
 
+// ── Six affiches de plus : rendez-vous réguliers du PowerPoint ───────────
+const ABR_JOURS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.']
+function jourAbrege(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
+  return m ? ABR_JOURS[new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()] : ''
+}
+// « 11 août » : jour et mois en minuscules (date au format AAAA-MM-JJ).
+const jourMois = iso => (dateEnToutesLettres(iso) ? `${NUM_JOUR(iso)} ${dateEnToutesLettres(iso).split(' ').slice(2).join(' ')}` : '')
+const ROSE_FUNNY = '#FF5D5D'
+
+MODELES_AFFICHES.push(
+  {
+    id: 'chemin-de-liberte',
+    libelle: 'Chemin de liberté (date et heure)',
+    motsCles: ['chemin de liberté'],
+    fond: '/affiches/modeles/chemin-de-liberte.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Date et heure',
+        valeur: ({ date, heure }) => [jourMois(date), heureAffiche(heure)].filter(Boolean).join(' '),
+        x: 798,
+        alignement: 'centre',
+        base: 481,
+        largeurMax: 700,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 60,
+        couleur: '#000000',
+      },
+    ],
+  },
+  {
+    id: 'groupe-de-marche',
+    libelle: 'Groupe de marche (date, heure et rythme)',
+    motsCles: ['groupe de marche'],
+    fond: '/affiches/modeles/groupe-de-marche.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'date',
+        libelle: 'Date et heure',
+        valeur: ({ date, heure }) => [dateCourteMaj(date), heureAffiche(heure)].filter(Boolean).join(' '),
+        x: 94,
+        base: 458,
+        largeurMax: 900,
+        famille: 'Montserrat Affiche',
+        graisse: '400',
+        taille: 70,
+        couleur: '#FFFFFF',
+      },
+      {
+        cle: 'rythme',
+        libelle: 'Rythme (dans l\'étiquette en bas)',
+        valeur: ({ rythme }) => rythmeAffiche(rythme).toUpperCase(),
+        x: 1350,
+        alignement: 'centre',
+        base: 812,
+        largeurMax: 420,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 31,
+        couleur: '#7B0200',
+      },
+    ],
+  },
+  {
+    id: 'funny-time',
+    libelle: 'Funny Time (jour et date)',
+    motsCles: ['funny time'],
+    fond: '/affiches/modeles/funny-time.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour (« DIM. »)',
+        valeur: ({ date }) => jourAbrege(date),
+        x: 245,
+        alignement: 'centre',
+        base: 690,
+        largeurMax: 290,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 118,
+        couleur: ROSE_FUNNY,
+        angle: -10.3,
+        inclinaison: 0.18,
+      },
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 236,
+        alignement: 'centre',
+        base: 810,
+        largeurMax: 230,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 61,
+        couleur: '#FEE296',
+        angle: -10,
+        inclinaison: 0.18,
+      },
+    ],
+  },
+  {
+    id: 'testimony-time',
+    libelle: 'Testimony Time (jour et date)',
+    motsCles: ['testimony'],
+    fond: '/affiches/modeles/testimony-time.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'jour',
+        libelle: 'Jour (« DIM. »)',
+        valeur: ({ date }) => jourAbrege(date),
+        x: 245,
+        alignement: 'centre',
+        base: 690,
+        largeurMax: 290,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 118,
+        couleur: ROSE_FUNNY,
+        angle: -10.3,
+        inclinaison: 0.18,
+      },
+      {
+        cle: 'date',
+        libelle: 'Date',
+        valeur: ({ date }) => dateCourteMaj(date),
+        x: 236,
+        alignement: 'centre',
+        base: 810,
+        largeurMax: 230,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 61,
+        couleur: '#FEE296',
+        angle: -10,
+        inclinaison: 0.18,
+      },
+    ],
+  },
+  {
+    id: 'explorateurs-time',
+    libelle: 'Explorateurs Time (rythme et heure)',
+    motsCles: ['explorateurs'],
+    fond: '/affiches/modeles/explorateurs-time.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (sous « 0-5 ans »)',
+        valeur: v => horaireAffiche(v),
+        x: 800,
+        alignement: 'centre',
+        haut: 548,
+        largeurMax: 760,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 44,
+        couleur: '#FFF8EA',
+        ombre: OMBRE_SOMBRE,
+      },
+    ],
+  },
+  {
+    id: 'fondements-de-la-foi',
+    libelle: 'Les fondements de la foi (rythme et heure)',
+    motsCles: ['fondements de la foi'],
+    fond: '/affiches/modeles/fondements-de-la-foi.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [
+      {
+        cle: 'horaire',
+        libelle: 'Rythme et heure (dans le bandeau)',
+        valeur: ({ rythme, date, heure }) => [rythmeAffiche(rythme) || dateEnToutesLettres(date), heureAffiche(heure)].filter(Boolean).join(', '),
+        x: 825,
+        alignement: 'centre',
+        base: 716,
+        largeurMax: 1000,
+        famille: 'DM Sans Affiche',
+        graisse: '700',
+        taille: 62,
+        couleur: '#FFFFFF',
+        angle: 2.6,
+      },
+    ],
+  },
+)
+
 export function modeleParId(id) {
   return MODELES_AFFICHES.find(m => m.id === id) || null
 }
@@ -644,6 +843,7 @@ function dessinerZone(ctx, zone, texte) {
   ctx.save()
   ctx.fillStyle = zone.couleur
   ctx.textBaseline = 'alphabetic'
+  if (zone.inclinaison) ctx.transform(1, 0, -zone.inclinaison, 1, zone.inclinaison * y, 0) // italique simulé
   if (zone.angle) {
     // Texte penché (étiquettes de l'original) : rotation autour du centre du texte.
     ctx.translate(gauche + largeurFinale / 2, y - mesure.actualBoundingBoxAscent / 2)

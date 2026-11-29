@@ -27,10 +27,10 @@ test.describe('Affiches : textes par défaut', () => {
     expect(m.id).toBe('soiree-cieux-ouverts')
     expect(textesParDefaut(m, { date: '2026-12-25', heure: '19:30' })).toEqual({ date: 'Vendredi 25 décembre', heure: '19H30' })
     // Sans modèle à lui : le modèle « Tout événement », qui écrit aussi titre et rythme.
-    const g = modelePourEvenement('Groupe de marche 🚶')
+    const g = modelePourEvenement('Atelier cuisine 🍲')
     expect(g.id).toBe('evenement')
-    expect(textesParDefaut(g, { date: '2026-12-02', heure: '19:30', titre: 'Groupe de marche 🚶', rythme: 'chaque mercredi' })).toEqual({
-      titre: 'Groupe de marche',
+    expect(textesParDefaut(g, { date: '2026-12-02', heure: '19:30', titre: 'Atelier cuisine 🍲', rythme: 'chaque mercredi' })).toEqual({
+      titre: 'Atelier cuisine',
       rythme: 'Chaque mercredi',
       date: 'Mercredi 2 décembre',
       heure: '19H30',
@@ -77,6 +77,23 @@ test.describe('Affiches : textes par défaut', () => {
     }
     // Sans heure ni date : zones vides (rien n'est écrit), pas « undefined ».
     expect(textesParDefaut(modelePourEvenement('Sentin-Elles'), {})).toEqual({ jour: '', heure: '' })
+  })
+
+  test('six modèles de plus : jour abrégé, date, rythme et heure', () => {
+    const v = { date: '2027-04-18', heure: '14:00', rythme: '3e dimanche du mois' }
+    const cas: [string, string, Record<string, string>][] = [
+      ['Chemin de liberté', 'chemin-de-liberte', { horaire: '18 avril 14H' }],
+      ['Groupe de marche', 'groupe-de-marche', { date: '18 AVRIL 14H', rythme: '3E DIMANCHE DU MOIS' }],
+      ['Funny Time', 'funny-time', { jour: 'DIM.', date: '18 AVRIL' }],
+      ['Testimony Time', 'testimony-time', { jour: 'DIM.', date: '18 AVRIL' }],
+      ['Explorateurs Time', 'explorateurs-time', { horaire: '3e dimanche du mois • 14H' }],
+      ['Les fondements de la foi', 'fondements-de-la-foi', { horaire: '3e dimanche du mois, 14H' }],
+    ]
+    for (const [titre, id, attendu] of cas) {
+      const m = modelePourEvenement(titre)
+      expect(m.id, titre).toBe(id)
+      expect(textesParDefaut(m, v), titre).toEqual(attendu)
+    }
   })
 
   test('modèle Soirée « rythme » : rythme de la fiche + heure, jamais choisi d\'office', () => {
