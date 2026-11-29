@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { existsSync, readFileSync } from 'fs'
 import { resolve } from 'path'
-import { MODELES_AFFICHES, POLICES_AFFICHES, dateEnToutesLettres, heureAffiche, modelePourEvenement, textesParDefaut, modelePourImage, datesEnToutesLettres, reglagesAffiche, urlAffiche, joursAnnonces, textesAfficheSeance } from '../../utils/posterTemplates.js'
+import { modeleParId, MODELES_AFFICHES, POLICES_AFFICHES, dateEnToutesLettres, heureAffiche, modelePourEvenement, textesParDefaut, modelePourImage, datesEnToutesLettres, reglagesAffiche, urlAffiche, joursAnnonces, textesAfficheSeance } from '../../utils/posterTemplates.js'
 
 // Affiches automatiques de l'agenda (utils/posterTemplates.js).
 const racine = resolve(__dirname, '../..')
@@ -139,6 +139,16 @@ test.describe('Affiches : fichiers fournis', () => {
     expect(modelePourImage(u)?.id).toBe(m.id)
     expect(joursAnnonces('2027-03-19', [0, 1])).toEqual(['2027-03-19', '2027-03-20'])
     expect(joursAnnonces('2027-03-20', [-1, 0])).toEqual(['2027-03-19', '2027-03-20'])
+  })
+
+  test('« Tout événement » version date : la prochaine date au lieu du rythme, son propre fond', () => {
+    const m = modeleParId('evenement-date')!
+    expect(modelePourImage(m.fond)?.id).toBe('evenement-date')
+    const t = textesParDefaut(m, { date: '2026-12-04', heure: '19:30', titre: 'Atelier cuisine 🍲', rythme: 'Chaque vendredi' })
+    expect(t.date).toBe('Vendredi 4 décembre')
+    expect(t.rythme).toBeUndefined()
+    expect(t.heure).toBe('19H30')
+    expect(modelePourEvenement('Atelier cuisine 🍲').id).toBe('evenement')
   })
 
   test('deux fiches (une par jour) donnent les mêmes textes d\'affiche', () => {
