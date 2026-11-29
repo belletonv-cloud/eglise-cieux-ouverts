@@ -161,6 +161,47 @@ MODELES_AFFICHES.push({
   ],
 })
 
+// Soirée Cieux Ouverts, version « rythme » : le même fond, mais au lieu de la
+// date d'une séance, le rythme de la fiche (« Chaque dernier vendredi du
+// mois ») — pour l'affiche générique qui ne change pas d'un mois à l'autre.
+// Positions relevées sur l'affiche d'origine (Canva, « generique »).
+MODELES_AFFICHES.push({
+  id: 'soiree-cieux-ouverts-rythme',
+  libelle: 'Soirée Cieux Ouverts — rythme (« Chaque dernier vendredi du mois »)',
+  motsCles: [],
+  fond: '/affiches/modeles/soiree-cieux-ouverts-rythme.jpg',
+  largeur: 1600,
+  hauteur: 900,
+  zones: [
+    {
+      cle: 'rythme',
+      libelle: 'Rythme',
+      valeur: ({ rythme }) => rythmeAffiche(rythme),
+      x: 47,
+      haut: 712,
+      largeurMax: 1040,
+      famille: 'DM Sans Affiche',
+      graisse: '700',
+      taille: 60.5,
+      couleur: '#FFFFFF',
+      ombre: { couleur: 'rgba(40, 20, 10, 0.28)', flou: 14 },
+    },
+    {
+      cle: 'heure',
+      libelle: 'Heure',
+      valeur: ({ heure }) => heureAffiche(heure),
+      x: 57,
+      haut: 791,
+      largeurMax: 700,
+      famille: 'Lexend Affiche',
+      graisse: '800',
+      taille: 91,
+      espacement: -0.04,
+      couleur: '#104770',
+    },
+  ],
+})
+
 export function modeleParId(id) {
   return MODELES_AFFICHES.find(m => m.id === id) || null
 }

@@ -37,6 +37,16 @@ test.describe('Affiches : textes par défaut', () => {
     })
     expect(modelePourImage('/affiches/modeles/evenement.jpg')?.id).toBe('evenement')
   })
+
+  test('modèle Soirée « rythme » : rythme de la fiche + heure, jamais choisi d\'office', () => {
+    const m = modelePourImage('/affiches/modeles/soiree-cieux-ouverts-rythme.jpg')
+    expect(m?.id).toBe('soiree-cieux-ouverts-rythme')
+    expect(textesParDefaut(m, { date: '2026-11-27', heure: '20:00', rythme: 'chaque dernier vendredi du mois' })).toEqual({
+      rythme: 'Chaque dernier vendredi du mois',
+      heure: '20H',
+    })
+    expect(modelePourEvenement('Soirée Cieux Ouverts').id).toBe('soiree-cieux-ouverts')
+  })
 })
 
 test.describe('Affiches automatiques : reconnaissance du fond', () => {
