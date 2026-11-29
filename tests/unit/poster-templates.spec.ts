@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { existsSync, readFileSync } from 'fs'
 import { resolve } from 'path'
-import { MODELES_AFFICHES, POLICES_AFFICHES, dateEnToutesLettres, heureAffiche, modelePourEvenement, textesParDefaut, modelePourImage } from '../../utils/posterTemplates.js'
+import { MODELES_AFFICHES, POLICES_AFFICHES, dateEnToutesLettres, heureAffiche, modelePourEvenement, textesParDefaut, modelePourImage, datesEnToutesLettres, reglagesAffiche, urlAffiche, joursAnnonces, textesAfficheSeance } from '../../utils/posterTemplates.js'
 
 // Affiches automatiques de l'agenda (utils/posterTemplates.js).
 const racine = resolve(__dirname, '../..')
@@ -122,6 +122,32 @@ test.describe('Affiches automatiques : reconnaissance du fond', () => {
 })
 
 test.describe('Affiches : fichiers fournis', () => {
+  test('deux jours écrits en une seule fois', () => {
+    expect(datesEnToutesLettres(['2027-03-19', '2027-03-20'])).toBe('Vendredi 19 et samedi 20 mars')
+    expect(datesEnToutesLettres(['2027-01-31', '2027-02-01'])).toBe('Dimanche 31 janvier et lundi 1 février')
+    expect(datesEnToutesLettres('2027-03-19')).toBe('Vendredi 19 mars')
+  })
+
+  test('réglages portés par l\'adresse de l\'image : rythme et jours annoncés', () => {
+    const m = MODELES_AFFICHES[0]
+    expect(reglagesAffiche(m.fond)).toEqual({ rythme: null, jours: [] })
+    expect(reglagesAffiche(`${m.fond}?r=Chaque+vendredi&j=0,1`)).toEqual({ rythme: 'Chaque vendredi', jours: [0, 1] })
+    expect(reglagesAffiche(`${m.fond}?r=`)).toEqual({ rythme: '', jours: [] })
+    expect(urlAffiche(m)).toBe(m.fond)
+    const u = urlAffiche(m, { rythme: 'Chaque vendredi', jours: [-1, 0] })
+    expect(reglagesAffiche(u)).toEqual({ rythme: 'Chaque vendredi', jours: [-1, 0] })
+    expect(modelePourImage(u)?.id).toBe(m.id)
+    expect(joursAnnonces('2027-03-19', [0, 1])).toEqual(['2027-03-19', '2027-03-20'])
+    expect(joursAnnonces('2027-03-20', [-1, 0])).toEqual(['2027-03-19', '2027-03-20'])
+  })
+
+  test('deux fiches (une par jour) donnent les mêmes textes d\'affiche', () => {
+    const m = MODELES_AFFICHES[0]
+    const a = textesAfficheSeance(urlAffiche(m, { jours: [0, 1] }), { date: '2027-03-19', heure: '19:30', titre: 'X' })
+    const b = textesAfficheSeance(urlAffiche(m, { jours: [-1, 0] }), { date: '2027-03-20', heure: '19:30', titre: 'X' })
+    expect(JSON.stringify(a?.textes)).toBe(JSON.stringify(b?.textes))
+  })
+
   test('chaque fond et chaque police existent dans public/', () => {
     for (const m of MODELES_AFFICHES) expect(existsSync(resolve(racine, 'public' + m.fond)), m.fond).toBe(true)
     for (const p of POLICES_AFFICHES) expect(existsSync(resolve(racine, 'public' + p.fichier)), p.fichier).toBe(true)

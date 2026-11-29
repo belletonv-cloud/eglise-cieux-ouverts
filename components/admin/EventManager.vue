@@ -173,8 +173,19 @@
                     <option v-for="m in MODELES_AFFICHES" :key="m.id" :value="m.id">{{ m.libelle }}</option>
                   </select>
                 </label>
-                <p class="event-affiche-auto-aide">Le titre, le rythme (« Chaque mardi »), la date et l'heure de chaque séance s'écrivent tout seuls sur l'affiche, d'après la fiche, et le diaporama de l'accueil la reprend. Rien à refaire chaque semaine ou chaque mois.</p>
-                <ImageAgenda v-if="modeleAffiche" :src="modeleAffiche.fond" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="Aperçu de l'affiche automatique" class="event-image-preview-auto" />
+                <label>Rythme écrit sur l'affiche
+                  <input v-model="rythmeAfficheSaisi" type="text" maxlength="80" :disabled="sansRythmeAffiche" :placeholder="rythmeAffiche ? `Automatique : ${rythmeAffiche}` : 'Automatique (la fiche n\'a pas de rythme)'" data-testid="affiche-auto-rythme" />
+                </label>
+                <label class="event-affiche-auto-case">
+                  <input v-model="sansRythmeAffiche" type="checkbox" data-testid="affiche-auto-sans-rythme" /> Ne pas écrire de rythme (la date prend sa place)
+                </label>
+                <label>Jours annoncés sur l'affiche
+                  <select v-model="joursAffiche" data-testid="affiche-auto-jours">
+                    <option v-for="c in CHOIX_JOURS" :key="c.valeur" :value="c.valeur">{{ c.libelle }}</option>
+                  </select>
+                </label>
+                <p class="event-affiche-auto-aide">Le titre, le rythme (« Chaque mardi »), la date et l'heure de chaque séance s'écrivent tout seuls sur l'affiche, d'après la fiche, et le diaporama de l'accueil la reprend. Rien à refaire chaque semaine ou chaque mois. Pour une affiche qui annonce deux jours alors que l'agenda a une fiche par jour : « Ce jour et le lendemain » sur la fiche du premier jour, « La veille et ce jour » sur celle du second. Le diaporama n'en montre qu'une.</p>
+                <ImageAgenda v-if="modeleAffiche" :src="urlApercuAffiche" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="Aperçu de l'affiche automatique" class="event-image-preview-auto" />
                 <div class="event-affiche-auto-actions">
                   <button type="button" class="event-btn-sec" data-testid="affiche-auto-utiliser" @click="utiliserAfficheAuto">Utiliser cette affiche</button>
                   <button type="button" class="event-btn-sec" @click="showAfficheAuto = false">Annuler</button>
@@ -251,7 +262,7 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import { expandRecurring, isoDay, agendaDe, visibleSur, AGENDA_CIEUX_OUVERTS, AGENDA_BRAS_OUVERTS, AGENDA_LES_DEUX, SOURCE_LES_DEUX, COULEURS_EVENEMENT, couleurEvenement, libelleRecurrence } from '~/utils/churchEvents.js'
 import { uploadImage, listUploadedImages, estImageDistante, importerImageDistante } from '~/utils/imageUpload.js'
 import ImageAgenda from '~/components/ImageAgenda.vue'
-import { MODELES_AFFICHES, modelePourImage, modelePourEvenement, modeleParId } from '~/utils/posterTemplates.js'
+import { MODELES_AFFICHES, CHOIX_JOURS, modelePourImage, modelePourEvenement, modeleParId, reglagesAffiche, urlAffiche } from '~/utils/posterTemplates.js'
 
 const props = defineProps({ open: Boolean })
 const emit = defineEmits(['close'])
@@ -480,17 +491,34 @@ const showAfficheAuto = ref(false)
 const modeleAfficheId = ref(MODELES_AFFICHES[0]?.id || '')
 const modeleAffiche = computed(() => modeleParId(modeleAfficheId.value))
 const afficheAutoActive = computed(() => modelePourImage(form.value.image_url))
+// Réglages de l'affiche, portés par l'adresse de l'image (voir posterTemplates.js) :
+// rythme écrit à la place de celui de la fiche, jours annoncés.
+const rythmeAfficheSaisi = ref('')
+const sansRythmeAffiche = ref(false)
+const joursAffiche = ref('0')
+const urlApercuAffiche = computed(() => (modeleAffiche.value
+  ? urlAffiche(modeleAffiche.value, {
+    rythme: sansRythmeAffiche.value ? '' : (rythmeAfficheSaisi.value.trim() || null),
+    jours: joursAffiche.value,
+  })
+  : ''))
 const rythmeAffiche = computed(() => libelleRecurrence({ repeat_period: form.value.repeat_period, debutSerie: form.value.start_date }) || '')
 const dateAffiche = computed(() => {
   const prochaine = nextOccurrences.value[0]
   return prochaine ? isoDay(prochaine) : (form.value.start_date || '')
 })
 watch(showAfficheAuto, (ouvert) => {
-  if (ouvert) modeleAfficheId.value = (afficheAutoActive.value || modelePourEvenement(form.value.title)).id
+  if (!ouvert) return
+  modeleAfficheId.value = (afficheAutoActive.value || modelePourEvenement(form.value.title)).id
+  // Fiche déjà en affiche automatique : on reprend ses réglages.
+  const reg = afficheAutoActive.value ? reglagesAffiche(form.value.image_url) : { rythme: null, jours: [] }
+  sansRythmeAffiche.value = reg.rythme === ''
+  rythmeAfficheSaisi.value = reg.rythme || ''
+  joursAffiche.value = reg.jours.length ? reg.jours.join(',') : '0'
 })
 function utiliserAfficheAuto() {
   if (!modeleAffiche.value) return
-  form.value.image_url = modeleAffiche.value.fond
+  form.value.image_url = urlApercuAffiche.value
   imageNonAllegee.value = false
   showAfficheAuto.value = false
 }
@@ -936,6 +964,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown, true))
 .event-image-controls input[type="url"] { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9em; }
 .event-affiche-auto { border: 1px dashed #93c5fd; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #f8fbff; }
 .event-affiche-auto label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; font-weight: 600; color: #374151; }
+.event-affiche-auto .event-affiche-auto-case { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; }
 .event-affiche-auto-aide { margin: 0; font-size: 0.8em; color: #4b5563; }
 .event-affiche-auto-actions { display: flex; gap: 8px; }
 .event-image-preview-auto { max-width: 400px; width: 100%; margin: 0 auto; border-radius: 6px; overflow: hidden; }

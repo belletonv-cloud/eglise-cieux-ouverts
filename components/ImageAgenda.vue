@@ -58,7 +58,7 @@ async function preparerSource() {
   if (!modele) { srcAffichee.value = props.src; return }
   const n = ++demande
   try {
-    const url = await afficheSeance(modele, { date: props.date, heure: props.heure, titre: props.titre, rythme: props.rythme })
+    const url = await afficheSeance(modele, { date: props.date, heure: props.heure, titre: props.titre, rythme: props.rythme, url: props.src })
     if (n === demande) srcAffichee.value = url
   } catch {
     if (n === demande) erreur.value = true
