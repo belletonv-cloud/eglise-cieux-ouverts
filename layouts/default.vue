@@ -43,6 +43,8 @@
             <!-- Mobile/tablet: iframe for faithful rendering -->
             <iframe
                 v-else-if="isMounted"
+                ref="apercuIframe"
+                @load="envoyerApercu"
                 :src="previewIframeSrc"
                 :width="deviceWidth"
                 class="device-iframe"
@@ -109,6 +111,7 @@ useHead({
 const {
     isAdminMode,
     enterAdmin,
+    appliquerApercu,
     exitAdmin,
     previewDevice,
     editingBlockId,
@@ -220,6 +223,36 @@ const previewIframeSrc = computed(() => {
     })
     return path + "?" + params.toString()
 })
+
+// Aperçu tablette/mobile : l'iframe est une page à part, qui ne lisait que le
+// contenu ENREGISTRÉ — une modification n'y apparaissait qu'après un
+// changement de page. La fenêtre parente lui envoie donc l'état en cours
+// d'édition à chaque modification (jamais d'écriture côté iframe).
+const apercuIframe = ref(null);
+let minuteurApercu = null;
+function envoyerApercu() {
+    if (import.meta.server || previewDevice.value === "desktop") return;
+    const cible = apercuIframe.value?.contentWindow;
+    if (!cible || localBlocksPage.value !== previewSlug.value) return;
+    try {
+        cible.postMessage(
+            {
+                type: "preview-blocks",
+                slug: previewSlug.value,
+                blocks: JSON.parse(JSON.stringify(localBlocks.value)),
+            },
+            window.location.origin,
+        );
+    } catch (e) {
+        console.warn("Aperçu : envoi des blocs impossible", e);
+    }
+}
+function planifierApercu() {
+    clearTimeout(minuteurApercu);
+    minuteurApercu = setTimeout(envoyerApercu, 60);
+}
+watch([localBlocks, localBlocksPage, previewSlug], planifierApercu, { deep: true });
+onUnmounted(() => clearTimeout(minuteurApercu));
 
 const deviceWidth = computed(() => {
     if (previewDevice.value === "mobile") return "375"
@@ -383,6 +416,10 @@ onMounted(() => {
     if (route.query["preview-inner"] === "1") {
         waitForAuth().then((user) => {
             if (user) isAdminMode.value = true;
+            // Dit à la fenêtre parente que l'aperçu est prêt à recevoir ses blocs
+            setTimeout(() => {
+                try { window.parent.postMessage({ type: "preview-ready" }, window.location.origin) } catch (e) { console.warn(e) }
+            }, 400)
         });
         // Force scroll to top so page content starts at viewport top
         window.scrollTo(0, 0)
@@ -417,8 +454,22 @@ onMounted(() => {
 
     // Listen for messages from preview iframe
     function onIframeMessage(e) {
-        if (!isAdminMode.value || isInnerPreview.value) return
-        if (e.data?.type === "block-click") {
+        if (e.origin !== window.location.origin) return
+        if (isInnerPreview.value) {
+            // Dans l'iframe : état d'édition envoyé par la fenêtre parente
+            if (
+                e.source === window.parent &&
+                e.data?.type === "preview-blocks" &&
+                e.data.slug === currentPageSlug.value
+            ) {
+                appliquerApercu(e.data.blocks, e.data.slug)
+            }
+            return
+        }
+        if (!isAdminMode.value) return
+        if (e.data?.type === "preview-ready") {
+            envoyerApercu()
+        } else if (e.data?.type === "block-click") {
             selectBlock(e.data.blockId)
         } else if (e.data?.type === "navigate") {
             onNavigatePreview(e.data.slug)
