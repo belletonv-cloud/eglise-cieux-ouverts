@@ -11,6 +11,16 @@ const EVENEMENTS = [
   { id: 2, title: 'FDL', start_date: '2030-03-16', status: 'active', exceptions: [] },
 ]
 
+// Le bouton de vue est dans le HTML avant que la page soit active : un clic
+// donné trop tôt est perdu (la vue ne change pas). On reclique jusqu'à voir
+// ce que la vue doit montrer, au lieu de compter sur un délai.
+async function choisirVue(page: import('@playwright/test').Page, nom: string, visible: string) {
+  await expect(async () => {
+    await page.getByRole('button', { name: nom, exact: true }).click()
+    await expect(page.locator(visible).first()).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 20000 })
+}
+
 test.beforeEach(async ({ request }) => {
   await resetMock(request)
 })
@@ -21,7 +31,7 @@ test('une seule carte par événement, sur sa prochaine date', async ({ page }) 
   page.on('console', (m) => { if (/duplicate keys/i.test(m.text())) avertissements.push(m.text()) })
   await page.route('**/api/church-events*', (route) => route.fulfill({ json: EVENEMENTS }))
   await page.goto('/agenda')
-  await page.getByRole('button', { name: 'Cartes', exact: true }).click()
+  await choisirVue(page, 'Cartes', '.events-list .event-card')
   const cartes = page.locator('.events-list .event-card')
   await expect(cartes.filter({ hasText: 'FDL' })).toHaveCount(1)
   const autel = cartes.filter({ hasText: 'Autel de Louange' })
@@ -41,7 +51,7 @@ test('cartes : image entière, date hors de l\'image, pas de hauteur étirée', 
   ] }))
   await page.route('**/test-img-*.png', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('89504e470d0a1a0a', 'hex') }))
   await page.goto('/agenda')
-  await page.getByRole('button', { name: 'Cartes', exact: true }).click()
+  await choisirVue(page, 'Cartes', '.events-list .event-card')
   const autel = page.locator('.event-card', { hasText: 'Autel de Louange' })
   const fdl = page.locator('.event-card', { hasText: 'FDL' })
   // Visuel 16:9 non recadré en hauteur fixe.
@@ -81,7 +91,7 @@ test('cartes : rien de passé, une seule carte pour deux séries du même évén
     { id: 4, title: 'Soirée passée', start_date: '2030-03-05', status: 'active', exceptions: [] },
   ] }))
   await page.goto('/agenda')
-  await page.getByRole('button', { name: 'Cartes', exact: true }).click()
+  await choisirVue(page, 'Cartes', '.events-list .event-card')
   const cartes = page.locator('.events-list .event-card')
   await expect(cartes.filter({ hasText: 'Autel de Louange' })).toHaveCount(1)
   await expect(cartes.filter({ hasText: 'Soirée passée' })).toHaveCount(0)
@@ -128,7 +138,7 @@ test('cartes : tous les événements à venir, au-delà du mois, les récurrents
     { id: 5, title: 'Parcours #2', start_date: '2030-04-11', status: 'active', exceptions: [] },
   ] }))
   await page.goto('/agenda')
-  await page.getByRole('button', { name: 'Cartes', exact: true }).click()
+  await choisirVue(page, 'Cartes', '.events-list .event-card')
   const cartes = page.locator('.events-list .event-card')
   await expect(cartes).toHaveCount(4)
   await expect(cartes.filter({ hasText: 'Célébration' })).toHaveCount(1)
@@ -149,7 +159,7 @@ test('ordre du jour : tout l\'avenir, un récurrent une seule fois, sans choix d
     { id: 4, title: 'Soirée passée', start_date: '2030-03-05', status: 'active', exceptions: [] },
   ] }))
   await page.goto('/agenda')
-  await page.getByRole('button', { name: 'Ordre du jour', exact: true }).click()
+  await choisirVue(page, 'Ordre du jour', '.agenda-list .agenda-event')
   const liste = page.locator('.agenda-list')
   await expect(liste.locator('.agenda-event')).toHaveCount(3)
   await expect(liste.locator('.agenda-event', { hasText: 'Célébration' })).toHaveCount(1)
