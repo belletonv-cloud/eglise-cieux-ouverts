@@ -134,6 +134,17 @@ export function useAdmin() {
     }
   }
 
+  /**
+   * Aperçu tablette/mobile (iframe) : reçoit l'état en cours d'édition de la
+   * fenêtre parente, sans toucher à l'historique ni à `contenuNonCharge`
+   * (l'iframe n'enregistre jamais : seule la fenêtre parente sauvegarde).
+   */
+  function appliquerApercu(blocks, pageSlug) {
+    if (!Array.isArray(blocks)) return;
+    localBlocks.value = blocks;
+    localBlocksPage.value = pageSlug || "";
+  }
+
   function exitAdmin() {
     isAdminMode.value = false;
     editingBlockId.value = null;
@@ -688,6 +699,7 @@ export function useAdmin() {
     startPositioning,
     stopPositioning,
     enterAdmin,
+    appliquerApercu,
     exitAdmin,
     clearBlocks,
     selectBlock,
