@@ -80,6 +80,6 @@ test('autre page → accueil : le nom se replie progressivement', async ({ page 
   const parts = await echantillonner(page, () => page.locator('.site-header a.brand').click())
   expect(parts.at(-1)).toBeGreaterThan(72)
   expect(parts.some((p) => p > 5 && p < 67)).toBe(true)
-  // Revenir à l'accueil : le nom se replie en bord net, sans fondu
-  expect(await bordDoux(page)).toBe(0)
+  // Revenir à l'accueil : même bord doux (un seul rendu partout)
+  expect(await bordDoux(page)).toBe(12)
 })
