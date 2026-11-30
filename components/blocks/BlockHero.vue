@@ -107,6 +107,12 @@ const visibilityClasses = computed(() => ({
        page — l'en-tête n'apparaîtrait jamais. */
     overflow: clip;
     margin-top: -70px;
+    /* Teinte moyenne de la photo par défaut (/foule-croix.png, ciel et nuages
+       pâles) : tant que l'image de 900 Ko n'est pas arrivée, la bannière est
+       déjà à sa place et de la bonne couleur. Sans elle, la zone restait blanche
+       puis la photo se dessinait de haut en bas par-dessus, ce qui se voyait
+       comme un à-coup du bandeau sur une connexion lente. */
+    background-color: #e2e5e6;
 }
 
 .hero-bg {
