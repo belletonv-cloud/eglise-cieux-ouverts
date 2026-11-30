@@ -541,10 +541,14 @@ a:hover, .nav-admin-link:hover {
    un hero seul, ne change pas. */
 :root { --ciel: #eef2f6; }
 .block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"]) .block-main-hero {
-  height: 70vh !important;
-  min-height: 460px !important;
-  align-items: flex-start;
-  padding-top: max(90px, 12vh);
+  /* Le logo posé juste au-dessus de l'affiche, le ciel et les nuages au-dessus
+     de lui : la marge du bas réserve la place que l'affiche recouvre, plus un
+     petit écart. */
+  height: 88vh !important;
+  min-height: 520px !important;
+  align-items: flex-end;
+  padding-top: 70px;
+  padding-bottom: calc(22vh + 4vh);
   box-sizing: border-box;
 }
 .block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"]) .block-main-hero::after {
@@ -553,7 +557,7 @@ a:hover, .nav-admin-link:hover {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 40%;
+  height: 16%;
   background: linear-gradient(to bottom, rgba(238, 242, 246, 0), var(--ciel));
   z-index: 0;
   pointer-events: none;
@@ -561,13 +565,13 @@ a:hover, .nav-admin-link:hover {
 .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] {
   position: relative;
   z-index: 2;
-  margin-top: -32vh;
+  margin-top: -22vh;
   /* Le haut du bloc recouvre le hero : en admin, un clic y doit encore
      atteindre le hero (seule l'affiche, elle, reste cliquable). */
   pointer-events: none;
 }
 .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .block-diaporama {
-  background: linear-gradient(to bottom, transparent 0, transparent 32vh, var(--ciel) 32vh) !important;
+  background: linear-gradient(to bottom, transparent 0, transparent 22vh, var(--ciel) 22vh) !important;
   padding-top: 0 !important;
   pointer-events: none;
 }
@@ -582,15 +586,16 @@ a:hover, .nav-admin-link:hover {
 }
 @media (max-width: 600px) {
   .block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"]) .block-main-hero {
-    height: 52vh !important;
-    min-height: 340px !important;
-    padding-top: 80px;
+    height: 74vh !important;
+    min-height: 420px !important;
+    padding-top: 56px;
+    padding-bottom: calc(12vh + 3vh);
   }
   .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] {
-    margin-top: -22vh;
+    margin-top: -12vh;
   }
   .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .block-diaporama {
-    background: linear-gradient(to bottom, transparent 0, transparent 22vh, var(--ciel) 22vh) !important;
+    background: linear-gradient(to bottom, transparent 0, transparent 12vh, var(--ciel) 12vh) !important;
   }
   .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-cadre {
     margin: 0 12px;

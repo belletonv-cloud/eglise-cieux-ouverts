@@ -40,11 +40,11 @@ for (const [nom, taille] of [
     const hero = await page.locator('.block-main-hero').boundingBox()
     const piste = await affiche.boundingBox()
     // Le hero n'est plus à 700 px et ne remplit plus l'écran...
-    expect(hero!.height).toBeLessThan(taille.height * 0.8)
+    expect(hero!.height).toBeLessThan(taille.height * 0.9)
     // ... l'affiche démarre avant la fin du hero (chevauchement) ...
     expect(piste!.y).toBeLessThan(hero!.y + hero!.height)
     // ... et elle est bien dans le premier écran.
-    expect(piste!.y).toBeLessThan(taille.height * 0.6)
+    expect(piste!.y).toBeLessThan(taille.height * 0.75)
   })
 }
 
