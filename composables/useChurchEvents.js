@@ -23,7 +23,28 @@ function chargerListe(url, timeoutMs) {
   return promesse
 }
 
+// Dernière liste reçue, gardée dans le navigateur du visiteur : à l'ouverture
+// de l'agenda on montre aussitôt celle de sa dernière visite pendant que la
+// liste à jour arrive (au lieu d'attendre le Worker, de 0,5 s à plusieurs
+// secondes selon la connexion). C'est la liste brute de l'API qui est gardée :
+// dates, séances à venir et « terminé » sont recalculés à chaque affichage.
+// Jamais utilisée en admin (on y édite : toujours les données fraîches).
+const CLE_CACHE = 'agenda-evenements-v1'
+const CACHE_DUREE_MS = 7 * 24 * 3600 * 1000
+function lireCache() {
+  try {
+    const brut = window.localStorage.getItem(CLE_CACHE)
+    if (!brut) return null
+    const { t, liste } = JSON.parse(brut)
+    return Array.isArray(liste) && liste.length && Date.now() - t < CACHE_DUREE_MS ? liste : null
+  } catch { return null }
+}
+function ecrireCache(liste) {
+  try { window.localStorage.setItem(CLE_CACHE, JSON.stringify({ t: Date.now(), liste })) } catch { /* stockage plein ou bloqué : tant pis */ }
+}
+
 export function useChurchEvents(options = {}) {
+  const enAdmin = inject('isAdmin', ref(false))
   const config = useRuntimeConfig()
   const apiUrl = config.public.apiUrl || 'https://eglise-app.belletonv.workers.dev'
 
@@ -43,16 +64,32 @@ export function useChurchEvents(options = {}) {
   const TIMEOUT_MS = 8000
 
   async function loadEvenements() {
-    loading.value = true
     erreur.value = false
+    // Liste de la dernière visite, montrée tout de suite (jamais en admin, et
+    // jamais quand une liste est déjà affichée : un rafraîchissement ne
+    // remplace pas du contenu à jour par du contenu ancien).
+    let depuisCache = false
+    if (!enAdmin.value && !evenements.value.length) {
+      const cache = lireCache()
+      if (cache) {
+        evenements.value = buildEventList(cache, { futureOnly })
+        depuisCache = true
+      }
+    }
+    loading.value = !depuisCache
     try {
       const allEvents = await chargerListe(`${apiUrl}/api/church-events?include_exceptions=1&size=100`, TIMEOUT_MS)
 
       evenements.value = buildEventList(allEvents, { futureOnly })
+      if (!enAdmin.value) ecrireCache(allEvents)
     } catch (e) {
       console.error('useChurchEvents:', e)
-      evenements.value = []
-      erreur.value = true
+      // Panne du Worker : la liste de la dernière visite reste affichée plutôt
+      // que de la remplacer par une erreur ; sans elle, l'erreur est dite.
+      if (!depuisCache) {
+        evenements.value = []
+        erreur.value = true
+      }
     } finally {
       loading.value = false
     }
