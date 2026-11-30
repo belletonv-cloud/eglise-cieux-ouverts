@@ -1,7 +1,7 @@
 <template>
     <header
         class="site-header"
-        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'suit-hero': !adminMode }"
+        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'suit-hero': !adminMode, 'avec-hero': pageAvecHero }"
         :style="headerStyle"
     >
         <div class="header-inner">
@@ -412,8 +412,36 @@ watch(
     },
 );
 
+// La page affichée a-t-elle un hero à grand logo ? L'accueil, d'office (sans
+// attendre le client : pas de saut à l'hydratation), puis le DOM après chaque
+// navigation. Le nom du logo complet se déploie ou se replie alors en douceur
+// au lieu de sauter (voir `--nom-actif` plus bas).
+const pageAvecHero = ref(route.path === "/");
+function detecterHero() {
+    pageAvecHero.value = !!document.querySelector(".hero-name, .hero-title");
+}
+// Pendant la transition de page l'ancienne et la nouvelle page se relaient dans
+// le DOM : on suit donc ce qui change dans <main> (une vérification par image
+// au plus) plutôt que de deviner l'instant exact.
+let observateurHero = null;
+let imageHero = 0;
+function surveillerHero() {
+    const main = document.getElementById("contenu");
+    if (!main || typeof MutationObserver === "undefined") return;
+    observateurHero = new MutationObserver(() => {
+        if (imageHero) return;
+        imageHero = requestAnimationFrame(() => {
+            imageHero = 0;
+            detecterHero();
+        });
+    });
+    observateurHero.observe(main, { childList: true, subtree: true });
+}
+
 onMounted(() => {
     isMounted.value = true;
+    detecterHero();
+    surveillerHero();
     window.addEventListener("scroll", onScroll);
     document.addEventListener("keydown", handleEscape);
     mobileMq.value = window.matchMedia("(min-width: 769px)");
@@ -423,6 +451,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    observateurHero?.disconnect();
+    if (imageHero) cancelAnimationFrame(imageHero);
     window.clearTimeout(preloadTimer);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("keydown", handleEscape);
@@ -496,19 +526,44 @@ onUnmounted(() => {
    elle est inactive et le logo complet reste visible, comme sur un navigateur
    sans timelines (Firefox). Hors admin et menu mobile ouvert (logo en blanc).
    72,6 % = part de logo-text.png à droite du symbole (colonnes 155 à 565). */
+/* Le nom est coupé de `--nom-defile` (72,6 % au repos, animé par la timeline du
+   hero vers 0 %) multiplié par `--nom-actif` (1 sur une page à hero, 0 ailleurs). Ce
+   second facteur est TRANSITIONNÉ : en changeant de page, le nom se déploie
+   ou se replie en douceur au lieu de sauter — une animation qui s'arrête ne
+   peut pas, elle, être adoucie par une transition. */
+@property --nom-defile {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 72.6%;
+}
+@property --nom-actif {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
+}
 @supports (animation-timeline: view()) {
     .site-header.suit-hero:not(.menu-open) .logo-complet {
+        clip-path: inset(0 calc(var(--nom-defile) * var(--nom-actif)) 0 0);
+        transition: --nom-actif 0.6s ease;
         animation: logo-nom-apparait linear both;
         animation-timeline: --logo-hero;
         animation-range: exit 0% exit 100%;
     }
+    .site-header.suit-hero.avec-hero:not(.menu-open) .logo-complet {
+        --nom-actif: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .site-header.suit-hero:not(.menu-open) .logo-complet {
+        transition: none;
+    }
 }
 @keyframes logo-nom-apparait {
     from {
-        clip-path: inset(0 72.6% 0 0);
+        --nom-defile: 72.6%;
     }
     to {
-        clip-path: inset(0 0 0 0);
+        --nom-defile: 0%;
     }
 }
 @media (max-width: 1240px) {

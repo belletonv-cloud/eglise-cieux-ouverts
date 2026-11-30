@@ -39,3 +39,37 @@ test('page sans hero : le logo complet reste entier', async ({ page }) => {
   await expect(page.locator('.site-header .logo-complet')).toBeVisible()
   await expect.poll(() => partRognee(page)).toBe(0)
 })
+
+// Changer de page ne doit pas faire sauter le nom : il se déploie (ou se replie)
+// progressivement. On échantillonne la part rognée pendant la navigation.
+async function echantillonner(page: any, action: () => Promise<void>) {
+  await page.evaluate(() => {
+    ;(window as any).__parts = []
+    const el = document.querySelector('.site-header .logo-complet') as HTMLElement
+    const t = setInterval(() => {
+      const m = getComputedStyle(el).clipPath.match(/inset\([^)]*?([\d.]+)%/)
+      ;(window as any).__parts.push(m ? Number(m[1]) : 0)
+    }, 30)
+    ;(window as any).__stop = () => clearInterval(t)
+  })
+  await action()
+  await page.waitForTimeout(1200)
+  const r = await page.evaluate(() => { (window as any).__stop(); return (window as any).__parts as number[] })
+  return r
+}
+
+test('accueil → autre page : le nom se déploie progressivement', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'load' })
+  await expect.poll(() => partRognee(page)).toBeGreaterThan(72)
+  const parts = await echantillonner(page, () => page.locator('.site-header a[href="/contact"]').first().click())
+  expect(parts.at(-1)).toBe(0)
+  expect(parts.some((p) => p > 5 && p < 67)).toBe(true) // valeurs intermédiaires
+})
+
+test('autre page → accueil : le nom se replie progressivement', async ({ page }) => {
+  await page.goto('/contact', { waitUntil: 'load' })
+  await expect.poll(() => partRognee(page)).toBe(0)
+  const parts = await echantillonner(page, () => page.locator('.site-header a.brand').click())
+  expect(parts.at(-1)).toBeGreaterThan(72)
+  expect(parts.some((p) => p > 5 && p < 67)).toBe(true)
+})
