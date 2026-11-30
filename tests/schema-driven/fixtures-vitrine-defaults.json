@@ -328,6 +328,7 @@
     "agendaJours": 30,
     "agendaHebdo": true,
     "legendes": true,
+    "mosaique": true,
     "legendeFond": "#06182b",
     "legendeCouleur": "#ffffff",
     "largeurMax": 900,

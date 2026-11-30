@@ -76,6 +76,34 @@ test.describe('Diaporama d\'affiches en page d\'accueil', () => {
     await expect.poll(() => positionPiste(page)).toBe(0)
   })
 
+  test('mosaïque : toutes les affiches en miniatures, la montrée en évidence, un clic y saute', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+    const mosaique = page.getByTestId('diaporama-mosaique')
+    await expect(mosaique.locator('.dia-mini')).toHaveCount(3, { timeout: 15000 })
+    // Les points sont remplacés par la mosaïque.
+    await expect(page.locator('.dia-point')).toHaveCount(0)
+    await expect(mosaique.locator('.dia-mini').first()).toHaveClass(/dia-mini-active/)
+    await mosaique.locator('.dia-mini').nth(2).click()
+    await expect.poll(() => positionPiste(page)).toBe(2)
+    await expect(mosaique.locator('.dia-mini').nth(2)).toHaveClass(/dia-mini-active/)
+    await expect(mosaique.locator('.dia-mini').first()).not.toHaveClass(/dia-mini-active/)
+    // Grand écran : à droite du diaporama, à sa hauteur.
+    const cadre = await page.locator('.dia-cadre').boundingBox()
+    const boite = await mosaique.boundingBox()
+    expect(boite!.x).toBeGreaterThan(cadre!.x + cadre!.width - 1)
+    expect(Math.abs(boite!.height - cadre!.height)).toBeLessThan(2)
+    // Téléphone : en rangée sous le diaporama.
+    await page.setViewportSize({ width: 390, height: 800 })
+    // (mesuré une fois la mise en page refaite : le changement de taille n'est pas instantané)
+    await expect.poll(async () => {
+      const c = await page.locator('.dia-cadre').boundingBox()
+      const m = await mosaique.boundingBox()
+      return m!.y >= c!.y + c!.height - 1
+    }).toBe(true)
+  })
+
   test('défile tout seul, et s\'arrête avec le bouton pause', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('.block-diaporama')).toBeVisible({ timeout: 15000 })
