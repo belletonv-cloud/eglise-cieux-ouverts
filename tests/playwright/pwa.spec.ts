@@ -80,6 +80,27 @@ test.describe('PWA', () => {
     }
   })
 
+  test('l\'app iPhone/iPad a un écran de démarrage à chaque taille d\'écran', async ({ page, request }) => {
+    await page.goto('/')
+    await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes')
+    const ecrans = await page.locator('link[rel="apple-touch-startup-image"]').evaluateAll(liens =>
+      liens.map(l => ({ href: l.getAttribute('href'), media: l.getAttribute('media') })))
+    // iPhone 15/16 (393 × 852 points, densité 3) : écran le plus répandu.
+    expect(ecrans).toContainEqual({
+      href: '/demarrage/demarrage-1179x2556.png',
+      media: '(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)',
+    })
+    expect(new Set(ecrans.map(e => e.media)).size).toBe(ecrans.length)
+    for (const { href } of ecrans) {
+      const res = await request.get(href!)
+      expect(res.ok(), href!).toBe(true)
+      // iOS ignore une image dont la taille ne correspond pas exactement à l'écran.
+      const png = await res.body()
+      const [, l, h] = href!.match(/(\d+)x(\d+)\.png$/)!
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], href!).toEqual([Number(l), Number(h)])
+    }
+  })
+
   test('sans le drapeau de test, aucun service worker n\'est enregistré', async ({ page }) => {
     await page.goto('/')
     await page.waitForLoadState('load')

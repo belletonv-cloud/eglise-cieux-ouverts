@@ -1,3 +1,5 @@
+import { imagesDemarrage } from './utils/ecransDemarrage.mjs'
+
 // Build-time sanity check: when running in CI / Pages environments, fail the
 // build early if the public Firebase API key is missing. This prevents silent
 // deployments where the client bundle can't initialize Firebase and causes
@@ -67,6 +69,11 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
         { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/favicon-192.png' },
         { rel: 'apple-touch-icon', sizes: '180x180', href: '/favicon-180.png' },
+        // Écran de démarrage de l'app installée sur iPhone/iPad (logo sur fond
+        // blanc) : Safari n'en fabrique pas depuis le manifeste. Une image par
+        // taille d'écran, voir utils/ecransDemarrage.mjs. Fichiers lus par iOS
+        // à l'installation seulement, pas à chaque visite.
+        ...imagesDemarrage().map(({ href, media }) => ({ rel: 'apple-touch-startup-image', href, media })),
       ],
       // `main` est la seule branche destinée à être indexée. Cloudflare
       // Pages construit toute autre branche en Preview — donc chaque PR a
@@ -80,6 +87,9 @@ export default defineNuxtConfig({
         // Nom sous l'icône une fois ajouté à l'écran d'accueil d'un iPhone.
         { name: 'apple-mobile-web-app-title', content: 'Cieux Ouverts' },
         { name: 'mobile-web-app-capable', content: 'yes' },
+        // Nom historique, toujours requis par iOS pour afficher l'écran de
+        // démarrage (apple-touch-startup-image) au lancement depuis l'accueil.
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
         ...(process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== 'main'
           ? [{ name: 'robots', content: 'noindex, nofollow' }]
           : []),
@@ -104,7 +114,7 @@ export default defineNuxtConfig({
     // salle VR (66 fichiers) en dépassait. Des dossiers entiers d'abord.
     cloudflare: {
       pages: {
-        routes: { exclude: ['/bible/*', '/images/*', '/photos/*'] },
+        routes: { exclude: ['/bible/*', '/demarrage/*', '/images/*', '/photos/*'] },
       },
     },
   },

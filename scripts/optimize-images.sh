@@ -95,7 +95,7 @@ while IFS= read -r -d '' f; do
   else
     total_after=$((total_after + before))
   fi
-done < <(find public -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -print0)
+done < <(find public -path public/demarrage -prune -o -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -print0)
 
 echo
 echo "$changed fichier(s) optimisé(s) — $((total_before/1024/1024)) Mo → $((total_after/1024/1024)) Mo"
