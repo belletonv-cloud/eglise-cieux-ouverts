@@ -28,6 +28,8 @@ test('deuxième visite : l\'agenda s\'affiche avant la réponse du Worker', asyn
   await expect(page.locator('.event-card', { hasText: 'Soirée louange' })).toBeVisible({ timeout: 15000 })
 
   // Worker devenu très lent : la liste de la visite précédente est déjà là.
+  // Trois minutes plus tard : la liste gardée n'est plus « fraîche ».
+  await page.clock.setFixedTime(new Date('2030-03-12T10:03:00+01:00'))
   await page.unroute('**/api/church-events*')
   let repondu = false
   await page.route('**/api/church-events*', async (route) => {
@@ -50,6 +52,7 @@ test('panne du Worker après une visite réussie : la dernière liste reste affi
   await ouvrirCartes(page)
   await expect(page.locator('.event-card', { hasText: 'Soirée louange' })).toBeVisible({ timeout: 15000 })
 
+  await page.clock.setFixedTime(new Date('2030-03-12T10:03:00+01:00'))
   await page.unroute('**/api/church-events*')
   await page.route('**/api/church-events*', (route) => route.abort('failed'))
   await page.reload()
@@ -62,4 +65,20 @@ test('première visite sans cache : l\'erreur est toujours dite', async ({ page 
   await page.route('**/api/church-events*', (route) => route.abort('failed'))
   await page.goto('/agenda')
   await expect(page.getByText("Les événements n'ont pas pu être chargés").first()).toBeVisible({ timeout: 15000 })
+})
+
+test('moins de 2 minutes après : aucune nouvelle demande au Worker', async ({ page }) => {
+  let appels = 0
+  await page.route('**/api/church-events*', (route) => { appels++; return route.fulfill({ json: [fiche({ id: 1, title: 'Soirée louange', start_date: DATE })] }) })
+  await page.goto('/agenda')
+  await ouvrirCartes(page)
+  await expect(page.locator('.event-card', { hasText: 'Soirée louange' })).toBeVisible({ timeout: 15000 })
+  expect(appels).toBe(1)
+  // Autres pages vues dans la minute (en-tête avec le lien Événements, agenda) :
+  await page.clock.setFixedTime(new Date('2030-03-12T10:01:00+01:00'))
+  await page.goto('/')
+  await page.goto('/agenda')
+  await ouvrirCartes(page)
+  await expect(page.locator('.event-card', { hasText: 'Soirée louange' })).toBeVisible({ timeout: 15000 })
+  expect(appels).toBe(1)
 })

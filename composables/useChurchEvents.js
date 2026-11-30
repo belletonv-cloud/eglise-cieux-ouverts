@@ -31,12 +31,19 @@ function chargerListe(url, timeoutMs) {
 // Jamais utilisée en admin (on y édite : toujours les données fraîches).
 const CLE_CACHE = 'agenda-evenements-v1'
 const CACHE_DUREE_MS = 7 * 24 * 3600 * 1000
+// Liste reçue il y a moins de 2 minutes : on ne redemande pas le Worker.
+// Chaque page vue l'appelait (lien « Événements » du menu) ; quelqu'un qui
+// parcourt cinq pages fait maintenant 1 appel au lieu de 5 — le quota
+// Cloudflare gratuit (100 000 appels par jour) est partagé avec le site.
+// Prix : un événement modifié apparaît au plus 2 minutes plus tard.
+const FRAIS_MS = 2 * 60 * 1000
 function lireCache() {
   try {
     const brut = window.localStorage.getItem(CLE_CACHE)
     if (!brut) return null
     const { t, liste } = JSON.parse(brut)
-    return Array.isArray(liste) && liste.length && Date.now() - t < CACHE_DUREE_MS ? liste : null
+    const age = Date.now() - t
+    return Array.isArray(liste) && liste.length && age >= 0 && age < CACHE_DUREE_MS ? { liste, frais: age < FRAIS_MS } : null
   } catch { return null }
 }
 function ecrireCache(liste) {
@@ -63,7 +70,8 @@ export function useChurchEvents(options = {}) {
   // ne se déclenche jamais.
   const TIMEOUT_MS = 8000
 
-  async function loadEvenements() {
+  // `forcer` : refresh() explicite, toujours depuis le Worker.
+  async function loadEvenements(forcer = false) {
     erreur.value = false
     // Liste de la dernière visite, montrée tout de suite (jamais en admin, et
     // jamais quand une liste est déjà affichée : un rafraîchissement ne
@@ -72,8 +80,9 @@ export function useChurchEvents(options = {}) {
     if (!enAdmin.value && !evenements.value.length) {
       const cache = lireCache()
       if (cache) {
-        evenements.value = buildEventList(cache, { futureOnly })
+        evenements.value = buildEventList(cache.liste, { futureOnly })
         depuisCache = true
+        if (cache.frais && !forcer) { loading.value = false; return }
       }
     }
     loading.value = !depuisCache
@@ -101,5 +110,5 @@ export function useChurchEvents(options = {}) {
 
   const hasEvenements = computed(() => evenements.value.length > 0)
 
-  return { evenements, loading, erreur, hasEvenements, refresh: loadEvenements }
+  return { evenements, loading, erreur, hasEvenements, refresh: () => loadEvenements(true) }
 }
