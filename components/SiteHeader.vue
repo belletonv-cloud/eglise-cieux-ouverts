@@ -461,12 +461,12 @@ onUnmounted(() => {
 }
 
 .header-inner {
-    max-width: 1200px;
+    max-width: 1400px;
     margin: 0 auto;
     padding: 10px 24px;
     display: flex;
     align-items: center;
-    gap: 32px;
+    gap: 24px;
     position: relative;
 }
 
@@ -485,6 +485,18 @@ onUnmounted(() => {
     display: block;
 }
 
+/* Logo avec le nom (réglage ⚙️ Config) : 6,3 fois plus large que haut, à 52 px
+   il mangeait toute la place du menu, dont les libellés passaient sur deux
+   lignes. Plus bas sur ordinateur, encore un peu plus sur écran moyen. */
+.logo-complet {
+    height: 42px;
+}
+@media (max-width: 1240px) {
+    .logo-complet {
+        height: 34px;
+    }
+}
+
 .nav-desktop {
     display: flex;
     align-items: center;
@@ -494,7 +506,8 @@ onUnmounted(() => {
 
 .nav-desktop a,
 .nav-admin-link {
-    padding: 8px 16px;
+    white-space: nowrap;
+    padding: 8px 12px;
     font-weight: 500;
     color: #064886;
     text-decoration: none;
