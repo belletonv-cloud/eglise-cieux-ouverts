@@ -12,8 +12,9 @@
     @focusin="focusDedans = true"
     @focusout="onFocusOut"
   >
-    <div class="dia-inner" :style="{ '--dia-largeur': largeurPx + 'px' }">
+    <div class="dia-inner" :class="{ 'avec-mosaique': avecMosaique }" :style="{ '--dia-largeur': largeurPx + 'px' }">
       <h2 v-if="title" class="dia-title" data-field-key="title" :style="fieldFontStyle(fieldFonts, 'title', fieldFontSizes)">{{ title }}</h2>
+      <div class="dia-corps">
       <div class="dia-cadre" :style="legendes ? undefined : { '--dia-leg': '0px' }">
         <!-- Piste à défilement natif (scroll-snap) : sans JavaScript, on fait
              toujours défiler les affiches au doigt, à la molette ou au
@@ -90,6 +91,38 @@
           </button>
         </template>
       </div>
+      <!-- Mosaïque : toutes les affiches d'un coup d'œil ; toucher une
+           miniature y saute, la slide montrée est mise en évidence. Sous le
+           diaporama sur téléphone, à côté sur grand écran. Remplace les points. -->
+      <div v-if="avecMosaique" class="dia-mosaique" data-testid="diaporama-mosaique">
+        <div ref="mosaique" class="dia-mosaique-liste">
+          <button
+            v-for="(slide, i) in slides"
+            :key="'mini:' + (slide.agenda ? 'agenda:' : '') + slide.image + i"
+            type="button"
+            class="dia-mini"
+            :class="{ 'dia-mini-active': i === position }"
+            :aria-label="`${slideLabel} ${i + 1}`"
+            :aria-current="i === position ? 'true' : undefined"
+            :title="legendeDe(slide).titre || slide.alt || ''"
+            @click="allerA(i, true)"
+          >
+            <ImageAgenda
+              v-if="slide.agenda"
+              :src="image(slide)"
+              alt=""
+              :date="slide.date"
+              :heure="slide.heure"
+              :titre="slide.titre"
+              :rythme="slide.rythme"
+              :echelle="0.25"
+              class="dia-mini-image"
+            />
+            <img v-else :src="image(slide)" alt="" class="dia-mini-image" width="160" height="90" loading="lazy" decoding="async" draggable="false" />
+          </button>
+        </div>
+      </div>
+      </div>
       <div v-if="slides.length > 1" class="dia-commandes">
         <button
           type="button"
@@ -102,7 +135,7 @@
           <span v-if="enPause" aria-hidden="true">▶</span>
           <span v-else aria-hidden="true">❚❚</span>
         </button>
-        <div class="dia-points">
+        <div v-if="!avecMosaique" class="dia-points">
           <button
             v-for="(slide, i) in slides"
             :key="i"
@@ -162,6 +195,7 @@ const props = defineProps({
   agenda: { type: Boolean, default: true },
   agendaHebdo: { type: Boolean, default: true },
   legendes: { type: Boolean, default: true },
+  mosaique: { type: Boolean, default: true },
   legendeFond: { type: String, default: '#06182b' },
   legendeCouleur: { type: String, default: '#ffffff' },
   largeurMax: { type: Number, default: 900 },
@@ -310,6 +344,26 @@ function aller(delta, parVisiteur = false) {
   allerA((position.value + delta + n) % n, parVisiteur)
 }
 
+// ─── Mosaïque ─────────────────────────────────────────────────────────────
+const avecMosaique = computed(() => props.mosaique !== false && slides.value.length > 1)
+const mosaique = ref(null)
+// La miniature de la slide montrée reste visible dans la mosaïque : on fait
+// défiler la mosaïque elle-même (jamais la page, contrairement à scrollIntoView).
+function montrerMiniActive() {
+  const liste = mosaique.value
+  const mini = liste?.children?.[position.value]
+  if (!liste || !mini) return
+  const horizontal = liste.scrollWidth > liste.clientWidth + 1
+  if (horizontal) {
+    const cible = mini.offsetLeft - (liste.clientWidth - mini.offsetWidth) / 2
+    liste.scrollTo({ left: Math.max(0, cible), behavior: mouvementReduit() ? 'auto' : 'smooth' })
+  } else if (liste.scrollHeight > liste.clientHeight + 1) {
+    const cible = mini.offsetTop - (liste.clientHeight - mini.offsetHeight) / 2
+    liste.scrollTo({ top: Math.max(0, cible), behavior: mouvementReduit() ? 'auto' : 'smooth' })
+  }
+}
+watch(position, montrerMiniActive)
+
 // ─── Défilement automatique ──────────────────────────────────────────────
 // Arrêté : au survol, quand le clavier est dans le diaporama, onglet caché,
 // en admin, et d'office si le visiteur a demandé moins d'animations
@@ -386,6 +440,7 @@ onUnmounted(() => {
   text-align: center;
   font-size: clamp(1.5em, 4vw, 2.1em);
 }
+.dia-corps { position: relative; }
 .dia-cadre {
   position: relative;
   /* Hauteur minimale du texte sous l'affiche (deux lignes) ; il grandit au
@@ -563,8 +618,75 @@ onUnmounted(() => {
 .dia-point-actif { opacity: 1; }
 .dia-point:focus-visible { outline: 2px solid currentColor; }
 
+/* ─── Mosaïque ─── */
+.dia-mosaique { margin-top: 12px; }
+.dia-mosaique-liste {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.dia-mini {
+  flex: 0 0 auto;
+  width: 120px;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.25);
+  /* Bordure de la miniature active : couleur du texte du bloc. */
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s, border-color 0.2s, transform 0.2s;
+}
+.dia-mini:hover, .dia-mini:focus-visible { opacity: 0.9; }
+.dia-mini:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.dia-mini-active {
+  opacity: 1;
+  border-color: currentColor;
+  transform: scale(1.04);
+}
+.dia-mini-image,
+.dia-mini :deep(.dia-mini-image) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: transparent;
+  pointer-events: none;
+}
+/* Grand écran : la mosaïque en colonne à droite, à la hauteur du diaporama. */
+@media (min-width: 1000px) {
+  .dia-inner.avec-mosaique {
+    max-width: calc(min(var(--dia-largeur, 900px), calc(70vh * 16 / 9)) + 196px);
+  }
+  .avec-mosaique .dia-corps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 180px;
+    gap: 16px;
+  }
+  .avec-mosaique .dia-mosaique { margin-top: 0; position: relative; }
+  .avec-mosaique .dia-mosaique-liste {
+    position: absolute;
+    inset: 0;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .avec-mosaique .dia-mini { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dia-mini { transition: none; }
+  .dia-mini-active { transform: none; }
+}
+
 @media (max-width: 600px) {
   .block-diaporama { padding: 24px 0 20px; }
+  .dia-mosaique-liste { padding: 4px 12px; }
+  .dia-mini { width: 96px; }
   .dia-piste { border-radius: 0; }
   /* Au doigt, on fait glisser les affiches : les flèches masqueraient le
      texte de l'image. Points et pause restent dessous. */
