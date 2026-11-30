@@ -534,68 +534,75 @@ a:hover, .nav-admin-link:hover {
 /* ─── Accueil : l'affiche du diaporama flotte sur les nuages du hero ───
    Un diaporama placé juste après un hero remonte sur le bas de sa photo, au
    lieu de commencer après lui. Résultat : l'affiche est visible dès l'arrivée
-   (sur téléphone, le hero seul prenait plus d'un écran) et la photo se fond
-   dans le fond du diaporama, sans cassure grise. Les `!important` écrasent la
-   hauteur en pixels et la couleur de fond posées en ligne par les deux blocs.
-   Ne s'applique qu'à ce couple hero + diaporama : un diaporama ailleurs, ou
-   un hero seul, ne change pas. */
+   (sur téléphone, le hero seul prenait plus d'un écran), le logo se pose juste
+   au-dessus d'elle avec le ciel et les nuages au-dessus de lui, et la photo se
+   fond dans le fond du diaporama, sans cassure grise. Les `!important`
+   écrasent la hauteur en pixels et la couleur de fond posées en ligne par les
+   deux blocs. Réglable dans l'admin (groupe « Mise en page » du diaporama,
+   `utils/raccordBanniere.js`) : trois variables en % de la hauteur de fenêtre,
+   posées sur les deux blocs, avec les mêmes valeurs par défaut ici.
+   --raccord-haut : hauteur du hero · --raccord-chev : remontée de l'affiche ·
+   --raccord-ecart : écart logo / affiche.
+   Ne s'applique qu'à ce couple hero + diaporama (case « Faire remonter »
+   cochée) : un diaporama ailleurs, ou un hero seul, ne change pas. */
 :root { --ciel: #eef2f6; }
-.block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"]) .block-main-hero {
-  height: 70vh !important;
-  min-height: 460px !important;
-  align-items: flex-start;
-  padding-top: max(90px, 12vh);
+.block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"] .dia-raccord) .block-main-hero {
+  height: var(--raccord-haut, 88vh) !important;
+  min-height: 0 !important;
+  align-items: flex-end;
+  padding-top: 70px;
+  padding-bottom: calc(var(--raccord-chev, 22vh) + var(--raccord-ecart, 4vh));
   box-sizing: border-box;
 }
-.block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"]) .block-main-hero::after {
+.block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"] .dia-raccord) .block-main-hero::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 40%;
+  height: 16%;
   background: linear-gradient(to bottom, rgba(238, 242, 246, 0), var(--ciel));
   z-index: 0;
   pointer-events: none;
 }
-.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] {
+.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"]:has(.dia-raccord) {
   position: relative;
   z-index: 2;
-  margin-top: -32vh;
+  margin-top: calc(-1 * var(--raccord-chev, 22vh));
   /* Le haut du bloc recouvre le hero : en admin, un clic y doit encore
      atteindre le hero (seule l'affiche, elle, reste cliquable). */
   pointer-events: none;
 }
-.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .block-diaporama {
-  background: linear-gradient(to bottom, transparent 0, transparent 32vh, var(--ciel) 32vh) !important;
+.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-raccord {
+  background: linear-gradient(to bottom, transparent 0, transparent var(--raccord-chev, 22vh), var(--ciel) var(--raccord-chev, 22vh)) !important;
   padding-top: 0 !important;
   pointer-events: none;
 }
-.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-inner {
+.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-raccord .dia-inner {
   pointer-events: auto;
 }
-.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-legende {
+.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-raccord .dia-legende {
   background: #ffffff !important;
 }
-.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-piste {
+.block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-raccord .dia-piste {
   box-shadow: 0 18px 50px rgba(13, 59, 109, 0.28);
 }
 @media (max-width: 600px) {
-  .block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"]) .block-main-hero {
-    height: 52vh !important;
-    min-height: 340px !important;
-    padding-top: 80px;
+  .block-wrapper[data-block-type="hero"]:has(+ .block-wrapper[data-block-type="diaporama"] .dia-raccord) .block-main-hero {
+    height: var(--raccord-haut, 74vh) !important;
+    padding-top: 56px;
+    padding-bottom: calc(var(--raccord-chev, 12vh) + var(--raccord-ecart, 3vh));
   }
-  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] {
-    margin-top: -22vh;
+  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"]:has(.dia-raccord) {
+    margin-top: calc(-1 * var(--raccord-chev, 12vh));
   }
-  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .block-diaporama {
-    background: linear-gradient(to bottom, transparent 0, transparent 22vh, var(--ciel) 22vh) !important;
+  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-raccord {
+    background: linear-gradient(to bottom, transparent 0, transparent var(--raccord-chev, 12vh), var(--ciel) var(--raccord-chev, 12vh)) !important;
   }
-  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-cadre {
+  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-raccord .dia-cadre {
     margin: 0 12px;
   }
-  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-piste {
+  .block-wrapper[data-block-type="hero"] + .block-wrapper[data-block-type="diaporama"] .dia-raccord .dia-piste {
     border-radius: 12px;
   }
 }

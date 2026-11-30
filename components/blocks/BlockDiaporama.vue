@@ -2,7 +2,7 @@
   <section
     v-if="slides.length"
     class="block-diaporama"
-    :class="[visibilityClasses, animClass]"
+    :class="[visibilityClasses, animClass, { 'dia-raccord': raccord }]"
     :style="{ background: backgroundColor, color: textColor }"
     role="region"
     aria-roledescription="carrousel"
@@ -179,6 +179,7 @@ import {
 } from '~/utils/diaporama.js'
 import { modelePourImage } from '~/utils/posterTemplates.js'
 import ImageAgenda from '~/components/ImageAgenda.vue'
+import { RACCORD, raccordCss } from '~/utils/raccordBanniere.js'
 
 const NuxtLink = resolveComponent('NuxtLink')
 
@@ -203,6 +204,14 @@ const props = defineProps({
   backgroundColor: { type: String, default: '#0b2440' },
   textColor: { type: String, default: '#ffffff' },
   animation: { type: String, default: 'none' },
+  // Raccord avec la bannière (hero) qui précède : voir `assets/css/main.css`.
+  raccord: { type: Boolean, default: true },
+  raccordHaut: { type: Number, default: RACCORD.haut },
+  raccordChev: { type: Number, default: RACCORD.chev },
+  raccordEcart: { type: Number, default: RACCORD.ecart },
+  raccordHautMobile: { type: Number, default: RACCORD.hautMobile },
+  raccordChevMobile: { type: Number, default: RACCORD.chevMobile },
+  raccordEcartMobile: { type: Number, default: RACCORD.ecartMobile },
   isTriggered: { type: Boolean, default: false },
   blockId: { type: String, default: '' },
   visibility: { type: Object, default: () => ({}) },
@@ -211,6 +220,15 @@ const props = defineProps({
 })
 
 const isAdmin = inject('isAdmin', ref(false))
+
+// Réglages du raccord avec la bannière : variables CSS posées sur ce bloc et
+// sur la bannière qui le précède (la feuille de style ne peut pas lire d'un
+// bloc voisin autrement). Dans l'en-tête, donc présentes dès le rendu serveur.
+useHead(() => ({
+  style: props.raccord && props.blockId
+    ? [{ key: `raccord-${props.blockId}`, innerHTML: raccordCss(props.blockId, props) }]
+    : [],
+}))
 
 // Jour de référence calculé au rendu serveur et transmis tel quel au client
 // (useState) : l'hydratation voit exactement la même liste que le HTML, même
