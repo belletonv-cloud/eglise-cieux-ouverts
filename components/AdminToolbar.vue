@@ -1036,6 +1036,14 @@
                         </p>
                     </div>
                     <div class="settings-field">
+                        <label for="logo-entete">Logo de l'en-tête</label>
+                        <select id="logo-entete" v-model="settingsForm.logoEnTete" class="settings-input">
+                            <option value="symbole">Symbole seul (C)</option>
+                            <option value="complet">Symbole avec « Église Cieux Ouverts » à droite</option>
+                        </select>
+                        <p class="settings-hint">Logo affiché en haut de toutes les pages du site public.</p>
+                    </div>
+                    <div class="settings-field">
                         <label class="settings-checkbox-label">
                             <input
                                 v-model="settingsForm.hideEventsPageIfEmpty"
@@ -1171,7 +1179,7 @@ import { SOCIAL_ICONS } from "~/utils/socialIcons.js";
 import { uploadImage, listUploadedImages } from "~/utils/imageUpload.js";
 import { useToast } from '~/composables/useToast'
 
-const { socialLinks: liveSocialLinks, memberTabOrder: liveMemberTabOrder, espaceMembre: liveEspaceMembre, hideEventsPageIfEmpty: liveHideEventsPageIfEmpty } = useSiteSettings()
+const { socialLinks: liveSocialLinks, memberTabOrder: liveMemberTabOrder, espaceMembre: liveEspaceMembre, hideEventsPageIfEmpty: liveHideEventsPageIfEmpty, logoEnTete: liveLogoEnTete } = useSiteSettings()
 
 const { showToast } = useToast()
 
@@ -1859,7 +1867,7 @@ async function deleteContactMessage(message) {
 
 // Settings
 const showSettings = ref(false)
-const settingsForm = ref({ hideEventsPageIfEmpty: false, espaceMembre: false })
+const settingsForm = ref({ hideEventsPageIfEmpty: false, espaceMembre: false, logoEnTete: 'symbole' })
 const adresseDonsForm = ref('dons')
 // Salle de prière VR : fenêtre à part (bouton 🥽), document settings/vr.
 const reglagesVR = ref(null)
@@ -1991,7 +1999,7 @@ async function loadSettings() {
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = await res.json()
-    settingsForm.value = { hideEventsPageIfEmpty: data.hideEventsPageIfEmpty === true, espaceMembre: data.espaceMembre === true }
+    settingsForm.value = { hideEventsPageIfEmpty: data.hideEventsPageIfEmpty === true, espaceMembre: data.espaceMembre === true, logoEnTete: data.logoEnTete === 'complet' ? 'complet' : 'symbole' }
     adresseDonsForm.value = data.adresseDons || 'dons'
     contactEmailsText.value = (data.contactEmails || []).join(', ')
     socialLinksForm.value = Array.isArray(data.socialLinks) ? data.socialLinks.map(l => ({ ...l })) : []
@@ -2077,6 +2085,7 @@ async function saveSettings() {
     liveMemberTabOrder.value = [...memberTabOrderForm.value]
     liveEspaceMembre.value = settingsForm.value.espaceMembre === true
     liveHideEventsPageIfEmpty.value = settingsForm.value.hideEventsPageIfEmpty === true
+    liveLogoEnTete.value = settingsForm.value.logoEnTete === 'complet' ? 'complet' : 'symbole'
     showToast('Configuration sauvegardée', 'toast-success')
     showSettings.value = false
   } catch (e) {

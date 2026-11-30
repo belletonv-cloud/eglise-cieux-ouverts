@@ -8,7 +8,16 @@
             <NuxtLink to="/" class="brand" aria-label="Accueil — Cieux Ouverts" @click="onLogoClick">
                 <!-- Dimensions réelles du fichier : la place du logo est réservée avant son
                      arrivée, sinon tout le menu glissait de 110 px vers la droite. -->
-                <img src="/logo-text.png" alt="Église Cieux Ouverts" class="logo" width="565" height="89" fetchpriority="high" />
+                <img
+                    v-if="logoEnTete === 'complet'"
+                    src="/logo-text.png"
+                    alt="Église Cieux Ouverts"
+                    class="logo logo-complet"
+                    width="565"
+                    height="89"
+                    fetchpriority="high"
+                />
+                <img v-else src="/logo-nav.png" alt="Cieux Ouverts" class="logo" width="240" height="113" fetchpriority="high" />
             </NuxtLink>
 
             <nav class="nav-desktop" aria-label="Navigation principale">
@@ -236,7 +245,7 @@ const headerStyle = computed(() => ({
 }));
 const { hasEvenements, erreur: evenementsErreur, loading: evenementsEnCours } = useChurchEvents();
 // espaceMembre : réglage ⚙️ Config, faux par défaut (lien masqué).
-const { socialLinks, espaceMembre, hideEventsPageIfEmpty, loadSiteSettings } = useSiteSettings();
+const { socialLinks, espaceMembre, hideEventsPageIfEmpty, logoEnTete, loadSiteSettings } = useSiteSettings();
 // `erreur` inclus volontairement : si le Worker événements ne répond pas, la
 // liste est vide sans que cela veuille dire « aucun événement ». Sans ça, une
 // panne de l'amont retirait le lien Événements de la navigation de TOUTES les

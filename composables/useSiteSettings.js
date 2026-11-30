@@ -22,6 +22,8 @@ const socialLinks = ref([
 const memberTabOrder = ref(["ressources", "demandes", "evenements"]);
 // Espace membre (comptes) : masqué par défaut, comme côté serveur.
 const espaceMembre = ref(false);
+// Logo de l'en-tête (⚙️ Config) : « symbole » ou « complet » (symbole + nom).
+const logoEnTete = ref("symbole");
 // « Masquer la page Événements si aucun événement à venir » (⚙️ Config).
 const hideEventsPageIfEmpty = ref(false);
 let _loaded = false;
@@ -39,6 +41,7 @@ async function loadSiteSettings() {
       if (Array.isArray(data.memberTabOrder)) memberTabOrder.value = data.memberTabOrder;
       espaceMembre.value = data.espaceMembre === true;
       hideEventsPageIfEmpty.value = data.hideEventsPageIfEmpty === true;
+      logoEnTete.value = data.logoEnTete === "complet" ? "complet" : "symbole";
     } catch (e) {
       console.warn("useSiteSettings: could not load settings", e);
     } finally {
@@ -54,6 +57,7 @@ export function useSiteSettings() {
     memberTabOrder,
     espaceMembre,
     hideEventsPageIfEmpty,
+    logoEnTete,
     loadSiteSettings,
   };
 }
