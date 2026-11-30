@@ -41,3 +41,12 @@ test('les deux logos sont préchargés en tête de page', async ({ request }) =>
   // Avant les modulepreload JS, sinon le préchargement attend derrière eux.
   expect(tete.indexOf('href="/logo-nav.png"')).toBeLessThan(tete.indexOf('rel="modulepreload"'))
 })
+
+test("avec le logo complet, c'est le logo complet qui est préchargé (pas le symbole)", async ({ request }) => {
+  await request.put('/api/settings', { data: { contactEmails: ['contact@tests.fr'], logoEnTete: 'complet' } })
+  const html = await (await request.get('/')).text()
+  const tete = html.slice(0, html.indexOf('</head>'))
+  expect(tete).toContain('<link rel="preload" as="image" href="/logo-text.png" fetchpriority="high">')
+  expect(tete).not.toContain('href="/logo-nav.png"')
+  expect(tete.indexOf('href="/logo-text.png"')).toBeLessThan(tete.indexOf('rel="modulepreload"'))
+})

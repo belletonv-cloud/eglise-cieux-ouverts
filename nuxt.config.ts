@@ -58,10 +58,9 @@ export default defineNuxtConfig({
       // Application installable (PWA) : manifeste + service worker
       // (public/sw.js, enregistré par plugins/pwa.client.ts).
       link: [
-        // Logo du menu demandé avant la centaine de modulepreload JS : sinon,
-        // à la première visite (rien en cache), il n'arrivait qu'après eux,
-        // plusieurs secondes après le reste de la page.
-        { rel: 'preload', as: 'image', href: '/logo-nav.png', fetchpriority: 'high', tagPriority: 'critical' },
+        // Le logo du menu est préchargé par components/SiteHeader.vue (useHead) :
+        // c'est le fichier du réglage ⚙️ Config (symbole ou complet) qui doit
+        // l'être, pas toujours le symbole.
         // Worker des événements (agenda, lien « Événements » du menu) : connexion
         // ouverte d'avance, la liste est demandée dès que la page est montée.
         { rel: 'preconnect', href: 'https://eglise-app.belletonv.workers.dev', crossorigin: 'anonymous' },

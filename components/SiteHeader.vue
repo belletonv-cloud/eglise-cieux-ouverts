@@ -294,6 +294,23 @@ const { data: menuServeur } = useAsyncData("menu-navigation", () =>
 // s'affichait d'abord en symbole puis basculait. Le choix fait dans l'admin
 // (useSiteSettings) prend le relais une fois connu.
 const logoChoisi = computed(() => logoEnTete.value ?? menuServeur.value?.logoEnTete ?? "symbole");
+// Logo du menu demandé avant la centaine de modulepreload JS : sinon, à la
+// première visite (rien en cache), il n'arrivait qu'après eux, plusieurs
+// secondes après le reste de la page — le menu s'affichait vide, logo absent,
+// puis le logo « sautait » à sa place. C'est le fichier réellement affiché
+// (réglage ⚙️ Config) qui est préchargé : avec le logo complet, précharger
+// seulement le symbole laissait le vrai logo arriver en retard.
+useHead({
+    link: computed(() => [
+        {
+            rel: "preload",
+            as: "image",
+            href: logoChoisi.value === "complet" ? "/logo-text.png" : "/logo-nav.png",
+            fetchpriority: "high",
+            tagPriority: "critical",
+        },
+    ]),
+});
 const itemsServeur = computed(() => {
     const items = menuServeur.value?.menuItems;
     return Array.isArray(items) && items.length
