@@ -135,6 +135,7 @@
       :alt="carte.titre"
       :emoji="carte.evt.emoji || ''"
       :prioritaire="cIdx < 3"
+      :echelle="0.6"
       class="event-card-img"
       @click.stop="openCarte(carte, 0)"
     />

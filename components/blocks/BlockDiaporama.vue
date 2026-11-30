@@ -388,7 +388,12 @@ onUnmounted(() => {
 }
 .dia-cadre {
   position: relative;
+  /* Hauteur minimale du texte sous l'affiche (deux lignes) ; il grandit au
+     besoin plutôt que de couper le titre ou la ligne date · heure · rythme. */
   --dia-leg: 76px;
+  /* Unités du cadre : les flèches se centrent sur l'affiche (16:9) quelle que
+     soit la hauteur du texte dessous. */
+  container-type: inline-size;
 }
 .dia-piste {
   display: flex;
@@ -403,6 +408,8 @@ onUnmounted(() => {
 .dia-piste:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .dia-slide {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 0 0 100%;
   min-width: 0;
   scroll-snap-align: start;
@@ -410,6 +417,7 @@ onUnmounted(() => {
 }
 .dia-lien {
   display: block;
+  flex: none;
   width: 100%;
   aspect-ratio: 16 / 9;
   color: inherit;
@@ -428,25 +436,27 @@ onUnmounted(() => {
   height: 100%;
   background: transparent;
 }
-/* Hauteur réservée (deux lignes) : le cadre ne saute pas d'une affiche à l'autre. */
+/* Hauteur minimale réservée : le cadre ne saute pas d'une affiche à l'autre.
+   Toutes les diapositives prennent la hauteur de la plus haute (flex), et le
+   texte, qui s'étire, garde son fond jusqu'en bas. */
 .dia-legende {
   margin: 0;
-  height: var(--dia-leg);
+  flex: 1 0 auto;
+  min-height: var(--dia-leg);
   box-sizing: border-box;
   padding: 10px 20px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  overflow: hidden;
   text-align: left;
 }
 .dia-legende-titre {
   font-size: clamp(1em, 2.6vw, 1.3em);
   line-height: 1.25;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -454,9 +464,7 @@ onUnmounted(() => {
   font-size: clamp(0.85em, 2.1vw, 1.02em);
   opacity: 0.88;
   line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .dia-legende-detail::first-letter { text-transform: uppercase; }
 .dia-badge {
@@ -493,7 +501,7 @@ onUnmounted(() => {
 .dia-verif li + li { margin-top: 6px; }
 .dia-fleche {
   position: absolute;
-  top: calc((100% - var(--dia-leg, 76px)) / 2);
+  top: calc(100cqw * 9 / 32);
   transform: translateY(-50%);
   width: 44px;
   height: 44px;

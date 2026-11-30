@@ -941,11 +941,14 @@ function dessinerZone(ctx, zone, texte) {
 }
 
 // Dessine l'affiche dans `canvas` (redimensionné au format du fond).
-export async function dessinerAffiche(canvas, modele, textes) {
+// `echelle` < 1 : image réduite (cartes d'agenda, bien moins lourdes à dessiner
+// et à compresser) ; toutes les positions restent celles du format du fond.
+export async function dessinerAffiche(canvas, modele, textes, echelle = 1) {
   const [fond] = await Promise.all([chargerFond(modele.fond), chargerPolicesAffiches()])
-  canvas.width = modele.largeur
-  canvas.height = modele.hauteur
+  canvas.width = Math.round(modele.largeur * echelle)
+  canvas.height = Math.round(modele.hauteur * echelle)
   const ctx = canvas.getContext('2d')
+  ctx.scale(echelle, echelle)
   ctx.drawImage(fond, 0, 0, modele.largeur, modele.hauteur)
   for (const zone of modele.zones) dessinerZone(ctx, zone, (textes?.[zone.cle] || '').trim())
   return canvas
@@ -1047,16 +1050,16 @@ const affichesGenerees = new Map()
 // Adresse (blob:) de l'affiche de cette séance, générée une seule fois par
 // modèle + date + heure. `url` : l'adresse de l'image de la fiche, qui porte
 // les réglages (rythme, jours annoncés). Client uniquement.
-export function afficheSeance(modele, { date, heure, titre, rythme, url } = {}) {
+export function afficheSeance(modele, { date, heure, titre, rythme, url, echelle = 1 } = {}) {
   const jour = jourIso(date)
   const reg = reglagesAffiche(url)
   const rythmeFinal = reg.rythme !== null ? reg.rythme : rythme
   const dates = joursAnnonces(jour, reg.jours)
-  const cle = `${modele.id}|${dates.join(',')}|${heure || ''}|${titre || ''}|${rythmeFinal || ''}`
+  const cle = `${modele.id}|${dates.join(',')}|${heure || ''}|${titre || ''}|${rythmeFinal || ''}|${echelle}`
   if (!affichesGenerees.has(cle)) {
     affichesGenerees.set(cle, (async () => {
       const canvas = document.createElement('canvas')
-      await dessinerAffiche(canvas, modele, textesParDefaut(modele, { date: jour, dates, heure, titre, rythme: rythmeFinal }))
+      await dessinerAffiche(canvas, modele, textesParDefaut(modele, { date: jour, dates, heure, titre, rythme: rythmeFinal }), echelle)
       const blob = await new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Affiche impossible'))), 'image/jpeg', 0.88))
       return URL.createObjectURL(blob)
     })().catch((err) => { affichesGenerees.delete(cle); throw err }))

@@ -145,6 +145,25 @@ test.describe('Diaporama aligné sur l\'agenda', () => {
     await expect(bloc.locator('.dia-slide').first().locator('a.dia-lien')).toHaveAttribute('href', '/agenda')
   })
 
+  test('téléphone : le texte sous l\'affiche n\'est jamais coupé (titre long, date · heure · rythme)', async ({ page, request }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await seedAvec(request, [{ image: '/images/slides/librairie-ephemere.jpg', alt: 'Librairie éphémère', fin: '' }])
+    await page.route('**/api/church-events**', (route) => route.fulfill({
+      json: [fiche({ id: 50, title: 'Grande soirée de louange, de prière et d\'adoration avec toute l\'équipe 🎶', start_date: jour(-6), start_time: '18:00', repeat_period: 'week', image_url: '/images/slides/ecole-du-disciple-janvier.jpg' })],
+    }))
+    await page.goto('/')
+    const legende = page.locator('.dia-slide').first().locator('.dia-legende')
+    await expect(legende).toContainText('Grande soirée de louange')
+    await expect(legende).toContainText('chaque')
+    const coupe = await page.locator('.dia-legende, .dia-legende-titre, .dia-legende-detail').evaluateAll(
+      els => els.some((e: HTMLElement) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1),
+    )
+    expect(coupe).toBe(false)
+    // Les diapositives ont la même hauteur de texte : le cadre ne saute pas.
+    const hauteurs = await page.locator('.dia-legende').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().height)))
+    expect(new Set(hauteurs).size).toBe(1)
+  })
+
   test('admin : alerte quand l\'heure de l\'affiche ne correspond plus à l\'agenda', async ({ page, request }) => {
     await seedAvec(request, [AFFICHE_SOIREE])
     await page.route('**/api/church-events**', (route) => route.fulfill({

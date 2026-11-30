@@ -185,7 +185,7 @@
                   </select>
                 </label>
                 <p class="event-affiche-auto-aide">Le titre, le rythme (« Chaque mardi »), la date et l'heure de chaque séance s'écrivent tout seuls sur l'affiche, d'après la fiche, et le diaporama de l'accueil la reprend. Rien à refaire chaque semaine ou chaque mois. Pour une affiche qui annonce deux jours alors que l'agenda a une fiche par jour : « Ce jour et le lendemain » sur la fiche du premier jour, « La veille et ce jour » sur celle du second. Le diaporama n'en montre qu'une.</p>
-                <ImageAgenda v-if="modeleAffiche" :src="urlApercuAffiche" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="Aperçu de l'affiche automatique" class="event-image-preview-auto" />
+                <ImageAgenda v-if="modeleAffiche" prioritaire :src="urlApercuAffiche" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="Aperçu de l'affiche automatique" class="event-image-preview-auto" />
                 <div class="event-affiche-auto-actions">
                   <button type="button" class="event-btn-sec" data-testid="affiche-auto-utiliser" @click="utiliserAfficheAuto">Utiliser cette affiche</button>
                   <button type="button" class="event-btn-sec" @click="showAfficheAuto = false">Annuler</button>
@@ -197,7 +197,7 @@
               </p>
               <template v-if="form.image_url && afficheAutoActive">
                 <p class="event-affiche-auto-aide" data-testid="affiche-auto-active">Affiche automatique « {{ afficheAutoActive.libelle }} » : chaque séance affiche sa propre date et son heure. Aperçu de la prochaine :</p>
-                <ImageAgenda :src="form.image_url" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="" class="event-image-preview-auto" />
+                <ImageAgenda prioritaire :src="form.image_url" :date="dateAffiche" :heure="form.start_time" :titre="form.title" :rythme="rythmeAffiche" alt="" class="event-image-preview-auto" />
               </template>
               <img v-else-if="form.image_url" :src="form.image_url" class="event-image-preview" alt="" />
               <div v-if="showUploadedList" class="event-uploaded-list">

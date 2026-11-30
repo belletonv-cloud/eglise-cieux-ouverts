@@ -36,6 +36,15 @@
 /bible/*
   cache-control: public, max-age=2592000
 
+# Fonds et polices des affiches automatiques (utils/posterTemplates.js) :
+# chargés à chaque ouverture de l'agenda ; sans cache long, le navigateur les
+# revalidait un à un à chaque visite.
+/affiches/*
+  cache-control: public, max-age=2592000
+
+/fonts/*
+  cache-control: public, max-age=2592000
+
 # Images à la racine de public/, énumérées une par une plutôt que par un
 # joker : `/*.png` matcherait aussi `/_nuxt/*.png` et Cloudflare joindrait les
 # deux `cache-control` par une virgule (piège n°1 ci-dessus). Conséquence à
