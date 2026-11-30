@@ -23,7 +23,10 @@ const memberTabOrder = ref(["ressources", "demandes", "evenements"]);
 // Espace membre (comptes) : masqué par défaut, comme côté serveur.
 const espaceMembre = ref(false);
 // Logo de l'en-tête (⚙️ Config) : « symbole » ou « complet » (symbole + nom).
-const logoEnTete = ref("symbole");
+// `null` tant qu'on ne le sait pas : l'en-tête prend alors la valeur que
+// /api/menu lui a déjà donnée côté serveur (SiteHeader.vue). Fixé ensuite par
+// loadSiteSettings() et par l'admin à l'enregistrement.
+const logoEnTete = ref(null);
 // « Masquer la page Événements si aucun événement à venir » (⚙️ Config).
 const hideEventsPageIfEmpty = ref(false);
 let _loaded = false;

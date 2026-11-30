@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
         .filter((item: any) => item.to !== `/${slug}`)
 
       if (JSON.stringify(menuData) !== JSON.stringify(cleanedMenu)) {
-        setMenuMock({ menuItems: cleanedMenu, menuBgImage: '' })
+        setMenuMock({ menuItems: cleanedMenu, menuBgImage: '', logoEnTete: getMenuMock().logoEnTete })
       }
     } catch (menuErr) {
       console.warn('Failed to clean menu item in mock:', menuErr)
