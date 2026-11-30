@@ -414,29 +414,84 @@ watch(
 
 // La page affichée a-t-elle un hero à grand logo ? L'accueil, d'office (sans
 // attendre le client : pas de saut à l'hydratation), puis le DOM après chaque
-// navigation. Le nom du logo complet se déploie ou se replie alors en douceur
-// au lieu de sauter (voir `--nom-actif` plus bas).
+// navigation.
 const pageAvecHero = ref(route.path === "/");
 function detecterHero() {
     pageAvecHero.value = !!document.querySelector(".hero-name, .hero-title");
 }
 // Pendant la transition de page l'ancienne et la nouvelle page se relaient dans
-// le DOM : on suit donc ce qui change dans <main> (une vérification par image
-// au plus) plutôt que de deviner l'instant exact.
+// le DOM : on suit ce qui change dans <main>. Le rappel d'un MutationObserver
+// passe avant l'affichage de l'image suivante : pas d'image avec un état périmé.
 let observateurHero = null;
-let imageHero = 0;
 function surveillerHero() {
     const main = document.getElementById("contenu");
     if (!main || typeof MutationObserver === "undefined") return;
-    observateurHero = new MutationObserver(() => {
-        if (imageHero) return;
-        imageHero = requestAnimationFrame(() => {
-            imageHero = 0;
-            detecterHero();
-        });
-    });
+    observateurHero = new MutationObserver(detecterHero);
     observateurHero.observe(main, { childList: true, subtree: true });
 }
+
+// Nom du logo complet : jamais de saut en changeant de page. La part visible
+// (`--nom-visible`, CSS plus bas) dépend de la page (hero ou non) et du
+// défilement du hero ; les deux changent d'un coup pendant une navigation (la
+// page remonte en haut alors que le hero est encore là, puis le hero disparaît).
+// On FIGE donc la valeur affichée dès le début de la navigation, puis on la
+// fait glisser en 0,6 s vers celle de la nouvelle page : fondu à l'apparition
+// (bord doux), repli net. Mesuré image par image : avant, le nom déjà visible
+// (accueil défilé) disparaissait d'un coup puis se redéployait.
+const logoComplet = () => document.querySelector(".site-header .logo-complet");
+const mouvementReduit = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const visible = (el) => parseFloat(getComputedStyle(el).getPropertyValue("--nom-visible"));
+let maintienNom = null;
+let glissementNom = null;
+function figerNom() {
+    const el = logoComplet();
+    if (!el || mouvementReduit() || typeof el.animate !== "function") return;
+    const v = visible(el);
+    if (!Number.isFinite(v)) return;
+    maintienNom?.cancel();
+    glissementNom?.cancel();
+    glissementNom = null;
+    maintienNom = el.animate([{ "--nom-visible": `${v}%` }, { "--nom-visible": `${v}%` }], { duration: 1e9 });
+}
+function libererNom() {
+    const el = logoComplet();
+    if (!el || (!maintienNom && !glissementNom)) return;
+    const depart = visible(el);
+    maintienNom?.cancel();
+    glissementNom?.cancel();
+    maintienNom = glissementNom = null;
+    const arrivee = visible(el);
+    if (!Number.isFinite(depart) || !Number.isFinite(arrivee) || Math.abs(arrivee - depart) < 0.5) return;
+    const bande = arrivee > depart ? "12%" : "0%";
+    glissementNom = el.animate(
+        [
+            { "--nom-visible": `${depart}%`, "--nom-bande": bande },
+            { "--nom-visible": `${arrivee}%`, "--nom-bande": bande },
+        ],
+        { duration: 600, easing: "ease" },
+    );
+    glissementNom.onfinish = () => { glissementNom = null; };
+}
+// Changement hero / pas de hero : la classe vient d'être posée (flush "post"),
+// le nom glisse depuis la valeur figée vers la nouvelle.
+watch(pageAvecHero, () => {
+    if (!maintienNom && !glissementNom) figerNom();
+    libererNom();
+}, { flush: "post" });
+const nuxtApp = useNuxtApp();
+let minuteurNom = 0;
+const retirerHooksNom = [
+    nuxtApp.hook("page:start", () => { if (!adminMode.value) figerNom(); }),
+    // Navigation sans changement hero / pas de hero : on relâche une fois la
+    // nouvelle page en place (fin de sortie de l'ancienne), avec un filet.
+    nuxtApp.hook("page:finish", () => {
+        clearTimeout(minuteurNom);
+        minuteurNom = setTimeout(() => { if (maintienNom) libererNom(); }, 1200);
+    }),
+    nuxtApp.hook("page:transition:finish", () => {
+        nextTick(() => requestAnimationFrame(() => { if (maintienNom) libererNom(); }));
+    }),
+];
 
 onMounted(() => {
     isMounted.value = true;
@@ -452,7 +507,10 @@ onMounted(() => {
 
 onUnmounted(() => {
     observateurHero?.disconnect();
-    if (imageHero) cancelAnimationFrame(imageHero);
+    retirerHooksNom.forEach((retirer) => retirer());
+    clearTimeout(minuteurNom);
+    maintienNom?.cancel();
+    glissementNom?.cancel();
     window.clearTimeout(preloadTimer);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("keydown", handleEscape);
@@ -530,12 +588,12 @@ onUnmounted(() => {
    est `--nom-visible` : 100 % = logo entier, 27,4 % = symbole seul. Le bord
    vaut 100 % - `--nom-defile` × `--nom-actif` : `--nom-defile` est animé par la
    timeline du hero (72,6 % au repos, 0 % une fois le hero passé) et
-   `--nom-actif` (1 sur une page à hero, 0 ailleurs) est transitionné.
+   `--nom-actif` vaut 1 sur une page à hero, 0 ailleurs. Au changement de page,
+   le passage de l'un à l'autre est animé en JavaScript (figerNom/libererNom).
    `--nom-bande` règle la largeur du bord doux : 12 % quand le nom apparaît sur
    une page sans hero, 0 % sur l'accueil, où le nom doit rester entièrement
-   masqué au repos (un bord doux y laisserait voir son début). Une animation ne
-   peut pas être adoucie par une transition, d'où les propriétés enregistrées
-   (@property) et la transition sur --nom-actif. */
+   masqué au repos (un bord doux y laisserait voir son début). Propriétés
+   enregistrées (@property) pour pouvoir les animer. */
 @property --nom-defile {
     syntax: "<percentage>";
     inherits: false;
@@ -562,7 +620,6 @@ onUnmounted(() => {
         --nom-bande: 12%;
         -webkit-mask-image: linear-gradient(to right, #000 var(--nom-visible), transparent calc(var(--nom-visible) + var(--nom-bande)));
         mask-image: linear-gradient(to right, #000 var(--nom-visible), transparent calc(var(--nom-visible) + var(--nom-bande)));
-        transition: --nom-actif 0.6s ease;
         animation: logo-nom-apparait linear both;
         animation-timeline: --logo-hero;
         animation-range: exit 0% exit 100%;
@@ -572,11 +629,6 @@ onUnmounted(() => {
         /* Au repos sur l'accueil, le nom doit être entièrement masqué : un bord
            doux laisserait voir son début. Pas de bord doux ici. */
         --nom-bande: 0%;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .site-header.suit-hero:not(.menu-open) .logo-complet {
-        transition: none;
     }
 }
 @keyframes logo-nom-apparait {
