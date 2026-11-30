@@ -96,6 +96,8 @@ export default defineEventHandler(async (event) => {
       await setPageDoc(actuelle, ancienDoc)
     }
     setSettings({ contactEmails, hideEventsPageIfEmpty, espaceMembre, socialLinks, memberTabOrder, logoEnTete, adresseDons: cible })
+    const { getMenuMock, setMenuMock } = await import('../../utils/firestore-mock.js')
+    await setMenuMock({ ...getMenuMock(), logoEnTete })
     return { ok: true }
   }
 
@@ -138,6 +140,12 @@ export default defineEventHandler(async (event) => {
       logoEnTete: logoEnTete,
       updatedAt: new Date().toISOString(),
     })
+
+    // Copie du choix du logo dans settings/menu, que l'en-tête lit déjà à chaque
+    // page (voir menu.get.ts) : évite un appel /api/settings de plus par page vue.
+    // updateMask : seul ce champ est écrit, le menu lui-même n'est pas touché
+    // (et le document est créé s'il n'existait pas).
+    await setFirestoreDoc(config.projectId, accessToken, 'settings', 'menu', { logoEnTete }, ['logoEnTete'])
     return { ok: true }
   } catch (err: any) {
     console.error('Settings update error:', err)
