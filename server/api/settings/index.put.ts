@@ -34,6 +34,12 @@ function parseSocialLinks(body: any): { platform: string; url: string }[] {
 
 const MEMBER_TABS = ['ressources', 'demandes', 'evenements']
 
+// Logo de l'en-tête : « symbole » (le C seul, historique) ou « complet »
+// (symbole + nom de l'église). Toute autre valeur retombe sur « symbole ».
+function parseLogoEnTete(body: any): 'symbole' | 'complet' {
+  return body?.logoEnTete === 'complet' ? 'complet' : 'symbole'
+}
+
 // Ordre des onglets de l'espace membre (pages/membre.vue) — n'accepte qu'une
 // permutation complète des 3 clés connues, sinon retombe sur l'ordre
 // historique (voir normalizeMemberTabOrder côté GET, même garde-fou).
@@ -75,6 +81,7 @@ export default defineEventHandler(async (event) => {
   const espaceMembre = body?.espaceMembre === true // par défaut false (espace membre masqué)
   const socialLinks = parseSocialLinks(body)
   const memberTabOrder = parseMemberTabOrder(body)
+  const logoEnTete = parseLogoEnTete(body)
 
   if (isTest) {
     const { setSettings, getSettings, getPages, setPageDoc } = await import('../../utils/firestore-mock.js')
@@ -88,7 +95,7 @@ export default defineEventHandler(async (event) => {
       await setPageDoc(cible, nouveauDoc)
       await setPageDoc(actuelle, ancienDoc)
     }
-    setSettings({ contactEmails, hideEventsPageIfEmpty, espaceMembre, socialLinks, memberTabOrder, adresseDons: cible })
+    setSettings({ contactEmails, hideEventsPageIfEmpty, espaceMembre, socialLinks, memberTabOrder, logoEnTete, adresseDons: cible })
     return { ok: true }
   }
 
@@ -128,6 +135,7 @@ export default defineEventHandler(async (event) => {
       espaceMembre: espaceMembre,
       socialLinks: socialLinks,
       memberTabOrder: memberTabOrder,
+      logoEnTete: logoEnTete,
       updatedAt: new Date().toISOString(),
     })
     return { ok: true }

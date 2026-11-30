@@ -58,6 +58,8 @@ function normalizeMemberTabOrder(data: Record<string, any> | null): string[] {
 function buildResponse(data: Record<string, any> | null, isAdmin: boolean) {
   return {
     hideEventsPageIfEmpty: data?.hideEventsPageIfEmpty === true,
+    // Logo de l'en-tête : « symbole » (défaut) ou « complet » (avec le nom).
+    logoEnTete: data?.logoEnTete === 'complet' ? 'complet' : 'symbole',
     // Espace membre (comptes, /membre) : désactivé tant que l'admin ne l'a
     // pas explicitement activé dans ⚙️ Config.
     espaceMembre: data?.espaceMembre === true,

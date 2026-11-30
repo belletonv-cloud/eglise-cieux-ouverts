@@ -36,6 +36,10 @@
 /bible/*
   cache-control: public, max-age=2592000
 
+# Écrans de démarrage de l'app iPhone/iPad (scripts/generate-ecrans-demarrage.mjs).
+/demarrage/*
+  cache-control: public, max-age=2592000
+
 # Fonds et polices des affiches automatiques (utils/posterTemplates.js) :
 # chargés à chaque ouverture de l'agenda ; sans cache long, le navigateur les
 # revalidait un à un à chaque visite.
