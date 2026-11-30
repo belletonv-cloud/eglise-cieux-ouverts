@@ -86,3 +86,13 @@ test('autre page → accueil : le nom se replie progressivement', async ({ page 
   expect(await bordDoux(page)).toBe(0)
   expect(await partRognee(page)).toBe(72.6)
 })
+
+test("accueil défilé → autre page : le nom déjà visible ne disparaît pas puis ne revient pas", async ({ page }) => {
+  await page.goto('/', { waitUntil: 'load' })
+  await page.evaluate(() => window.scrollTo(0, 1400))
+  await expect.poll(() => partRognee(page)).toBe(0)
+  const parts = await echantillonner(page, () => page.locator('.site-header a[href="/contact"]').first().click())
+  // Avant : la page remontait en haut alors que le hero était encore là, le nom
+  // se rognait d'un coup (73 %) puis se redéployait. Il doit rester entier.
+  expect(Math.max(...parts)).toBeLessThan(5)
+})

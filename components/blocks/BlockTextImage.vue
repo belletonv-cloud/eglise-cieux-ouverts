@@ -124,7 +124,7 @@ const sanitizedBody = computed(() => props.body ? sanitizeHtml(props.body) : '')
   color: inherit;
   border: 2px solid currentColor;
 }
-.ti-img { width: 100%; border-radius: 16px; box-shadow: 0 8px 40px rgba(0,0,0,0.15); }
+.ti-img { width: 100%; height: auto; aspect-ratio: auto 4 / 3; /* place réservée avant le chargement : la page ne saute plus */ border-radius: 16px; box-shadow: 0 8px 40px rgba(0,0,0,0.15); }
 .ti-img-placeholder { width: 100%; aspect-ratio: 4/3; border-radius: 16px; background: rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: center; font-size: 3em; }
 .ti-gallery-extra {
   display: grid;

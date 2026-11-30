@@ -5,7 +5,7 @@
       <p class="agenda-subtitle">Retrouvez tous les événements à venir</p>
     </section>
 
-    <section class="agenda-calendar js-only">
+    <section v-if="vuePrete && !loading" class="agenda-calendar js-only">
       <div class="calendar-nav">
         <!-- Cartes, Prochain et Ordre du jour couvrent tout l'avenir : pas de mois à choisir. -->
         <template v-if="vueParPeriode">
@@ -82,7 +82,7 @@
     </section>
 
     <!-- Cartes / Ordre du jour -->
-    <section class="events-list-section" v-if="currentView === 'cards' || currentView === 'next' || currentView === 'agenda'">
+    <section class="events-list-section" v-if="vuePrete && !loading && (currentView === 'cards' || currentView === 'next' || currentView === 'agenda')">
       <div class="events-list-inner">
         <div v-if="currentView === 'next'" class="next-events">
           <div v-for="(g, i) in nextEvents" :key="i" class="next-event" @click="openEventModal(g.events[0])">
@@ -195,8 +195,8 @@
       </div>
     </section>
 
-    <template v-if="loading">
-      <div class="loading-msg js-only">Chargement des événements...</div>
+    <template v-if="loading || !vuePrete">
+      <div class="loading-msg loading-msg-reserve js-only">Chargement des événements...</div>
       <MessageAgendaSansJs />
     </template>
     <!-- Hors des vues (mois/semaine/cartes/…) : le message doit apparaître
@@ -411,6 +411,12 @@ watch(memberLoggedIn, (v) => {
 })
 onMounted(() => loadSiteSettings())
 
+// La vue de départ dépend du navigateur (préférence enregistrée, téléphone) :
+// le serveur ne peut pas la connaître. Rendre d'abord « Mois » puis basculer
+// faisait sauter toute la page sur téléphone (décalage de 0,19 mesuré). Les vues
+// ne s'affichent donc qu'une fois la bonne choisie ; en attendant, un espace
+// réservé garde la place (et le pied de page reste hors écran).
+const vuePrete = ref(false)
 onMounted(() => {
   const saved = localStorage.getItem('agenda_view')
   if (saved && ['month','next','cards','agenda','week'].includes(saved)) {
@@ -418,6 +424,7 @@ onMounted(() => {
   } else if (window.innerWidth < 480) {
     currentView.value = 'cards'
   }
+  vuePrete.value = true
   loadMyParticipations()
 })
 watch(currentView, (v) => {
@@ -785,6 +792,9 @@ function formatDayModalDate(date) {
 .agenda-event .agenda-desc { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .empty-msg { text-align: center; color: #6b7280; padding: 40px; font-size: 1em; }
 .loading-msg { text-align: center; padding: 40px; color: #6b7280; font-size: 1em; }
+/* Espace réservé tant que les vues ne sont pas là : le contenu qui arrive ne
+   pousse plus le pied de page dans l'écran. */
+.loading-msg-reserve { min-height: 80vh; }
 .event-card-img { width: 100%; display: block; cursor: pointer; }
 
 /* Ce que montre la vue choisie */
