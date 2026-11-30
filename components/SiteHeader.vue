@@ -1,7 +1,7 @@
 <template>
     <header
         class="site-header"
-        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending }"
+        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'suit-hero': !adminMode }"
         :style="headerStyle"
     >
         <div class="header-inner">
@@ -490,6 +490,31 @@ onUnmounted(() => {
    lignes. Plus bas sur ordinateur, encore un peu plus sur écran moyen. */
 .logo-complet {
     height: 42px;
+}
+
+/* Sur une page dont le hero porte un grand logo (l'accueil), l'en-tête ne
+   montre d'abord que le symbole : le nom n'apparaît qu'une fois le logo du
+   hero parti sous l'en-tête, en se déployant à droite du symbole. Jamais deux
+   fois le même logo complet à l'écran, et le symbole ne disparaît pas. La
+   place du nom est réservée d'avance (le menu ne bouge pas). Le logo du hero
+   donne la timeline `--logo-hero` (BlockHero.vue) ; sur une page sans hero,
+   elle est inactive et le logo complet reste visible, comme sur un navigateur
+   sans timelines (Firefox). Hors admin et menu mobile ouvert (logo en blanc).
+   72,6 % = part de logo-text.png à droite du symbole (colonnes 155 à 565). */
+@supports (animation-timeline: view()) {
+    .site-header.suit-hero:not(.menu-open) .logo-complet {
+        animation: logo-nom-apparait linear both;
+        animation-timeline: --logo-hero;
+        animation-range: exit 0% exit 100%;
+    }
+}
+@keyframes logo-nom-apparait {
+    from {
+        clip-path: inset(0 72.6% 0 0);
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+    }
 }
 @media (max-width: 1240px) {
     .logo-complet {
