@@ -531,10 +531,10 @@ onUnmounted(() => {
    vaut 100 % - `--nom-defile` × `--nom-actif` : `--nom-defile` est animé par la
    timeline du hero (72,6 % au repos, 0 % une fois le hero passé) et
    `--nom-actif` (1 sur une page à hero, 0 ailleurs) est transitionné.
-   `--nom-bande` règle la largeur du bord doux : 12 % (fondu) quand le nom
-   APPARAÎT sur une nouvelle page, 0 % (bord net, comme avant) quand il se replie
-   pour l'accueil. Une animation ne peut pas être adoucie par une transition,
-   d'où les propriétés enregistrées (@property) et la transition sur --nom-actif. */
+   `--nom-bande` règle la largeur du bord doux (12 %, le même partout : un seul
+   rendu, déploiement comme repli). Une animation ne peut pas être adoucie par
+   une transition, d'où les propriétés enregistrées (@property) et la transition
+   sur --nom-actif. */
 @property --nom-defile {
     syntax: "<percentage>";
     inherits: false;
@@ -568,7 +568,6 @@ onUnmounted(() => {
     }
     .site-header.suit-hero.avec-hero:not(.menu-open) .logo-complet {
         --nom-actif: 1;
-        --nom-bande: 0%;
     }
 }
 @media (prefers-reduced-motion: reduce) {
