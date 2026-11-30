@@ -32,6 +32,8 @@ test('accueil : seul le symbole en haut, le nom se déploie une fois le hero pas
   await page.goto('/', { waitUntil: 'load' })
   await expect(page.locator('.hero-name')).toBeVisible()
   await expect.poll(() => partRognee(page)).toBeGreaterThan(72)
+  // Au repos, aucun bord doux : le début du nom ne doit pas être visible
+  expect(await bordDoux(page)).toBe(0)
 
   await page.evaluate(() => window.scrollTo(0, 1200))
   await expect.poll(() => partRognee(page)).toBe(0)
@@ -80,6 +82,7 @@ test('autre page → accueil : le nom se replie progressivement', async ({ page 
   const parts = await echantillonner(page, () => page.locator('.site-header a.brand').click())
   expect(parts.at(-1)).toBeGreaterThan(72)
   expect(parts.some((p) => p > 5 && p < 67)).toBe(true)
-  // Revenir à l'accueil : même bord doux (un seul rendu partout)
-  expect(await bordDoux(page)).toBe(12)
+  // Revenir à l'accueil : bord net, le nom reste entièrement masqué au repos
+  expect(await bordDoux(page)).toBe(0)
+  expect(await partRognee(page)).toBe(72.6)
 })
