@@ -579,7 +579,7 @@ onUnmounted(() => {
 }
 
 .logo {
-    height: 52px;
+    height: 44px;
     width: auto;
     object-fit: contain;
     display: block;
@@ -589,7 +589,7 @@ onUnmounted(() => {
    il mangeait toute la place du menu, dont les libellés passaient sur deux
    lignes. Plus bas sur ordinateur, encore un peu plus sur écran moyen. */
 .logo-complet {
-    height: 42px;
+    height: 36px;
 }
 
 /* Sur une page dont le hero porte un grand logo (l'accueil), l'en-tête ne
@@ -658,7 +658,7 @@ onUnmounted(() => {
 }
 @media (max-width: 1240px) {
     .logo-complet {
-        height: 34px;
+        height: 30px;
     }
 }
 
@@ -914,7 +914,7 @@ onUnmounted(() => {
         gap: 12px;
     }
     .logo {
-        height: 32px;
+        height: 28px;
     }
     .brand-name {
         font-size: 0.98em;
