@@ -7,7 +7,7 @@
        - déjà en cache (préchargement de l'agenda) : affichée tout de suite,
          sans fondu ;
        - en erreur : le fond neutre avec l'emoji, jamais l'icône « image cassée ». -->
-  <div class="image-agenda" :class="{ 'est-prete': prete, 'en-erreur': erreur, 'sans-fondu': sansFondu }" :style="{ aspectRatio: ratio }">
+  <div ref="racine" class="image-agenda" :class="{ 'est-prete': prete, 'en-erreur': erreur, 'sans-fondu': sansFondu }" :style="{ aspectRatio: ratio }">
     <span v-if="erreur || !prete" class="image-agenda-fond" aria-hidden="true">{{ erreur ? (emoji || '✝️') : '' }}</span>
     <img
       v-if="!erreur && srcAffichee"
@@ -25,7 +25,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { modelePourImage, afficheSeance } from '~/utils/posterTemplates.js'
 
 const props = defineProps({
@@ -46,6 +46,9 @@ const props = defineProps({
   // d'affiche qui les prévoient (modèle « Tout événement »).
   titre: { type: String, default: '' },
   rythme: { type: String, default: '' },
+  // Taille de l'affiche automatique dessinée (1 = 1600 × 900). Les cartes
+  // d'une liste n'ont pas besoin de plus de 0,6 : quatre fois moins de pixels.
+  echelle: { type: Number, default: 1 },
 })
 
 // Adresse réellement affichée : `src`, ou l'affiche générée pour la séance.
@@ -53,12 +56,19 @@ const props = defineProps({
 // fond sans date qui clignote.
 const srcAffichee = ref(modelePourImage(props.src) ? '' : props.src)
 let demande = 0
+// Une affiche automatique n'est dessinée que lorsque sa carte approche de
+// l'écran (sauf image prioritaire) : une liste de vingt séances ne dessine plus
+// vingt images d'un coup à l'ouverture.
+const racine = ref(null)
+let visible = props.prioritaire
+let observateur = null
 async function preparerSource() {
   const modele = modelePourImage(props.src)
   if (!modele) { srcAffichee.value = props.src; return }
+  if (!visible) return
   const n = ++demande
   try {
-    const url = await afficheSeance(modele, { date: props.date, heure: props.heure, titre: props.titre, rythme: props.rythme, url: props.src })
+    const url = await afficheSeance(modele, { date: props.date, heure: props.heure, titre: props.titre, rythme: props.rythme, url: props.src, echelle: props.echelle })
     if (n === demande) srcAffichee.value = url
   } catch {
     if (n === demande) erreur.value = true
@@ -90,11 +100,21 @@ function verifierCache() {
 
 onMounted(() => {
   verifierCache()
-  if (modelePourImage(props.src)) preparerSource()
+  if (!modelePourImage(props.src)) return
+  if (visible || typeof IntersectionObserver === 'undefined' || !racine.value) { visible = true; preparerSource(); return }
+  observateur = new IntersectionObserver((entrees) => {
+    if (!entrees.some(e => e.isIntersecting)) return
+    visible = true
+    observateur.disconnect()
+    observateur = null
+    preparerSource()
+  }, { rootMargin: '300px' })
+  observateur.observe(racine.value)
 })
+onUnmounted(() => { if (observateur) observateur.disconnect() })
 
 // Clé texte : un nouvel objet Date pour le même jour ne relance rien.
-const cleSeance = () => `${props.src}|${props.date instanceof Date ? props.date.toDateString() : props.date || ''}|${props.heure}|${props.titre}|${props.rythme}`
+const cleSeance = () => `${props.echelle}|${props.src}|${props.date instanceof Date ? props.date.toDateString() : props.date || ''}|${props.heure}|${props.titre}|${props.rythme}`
 watch(cleSeance, async () => {
   const avant = srcAffichee.value
   erreur.value = false
