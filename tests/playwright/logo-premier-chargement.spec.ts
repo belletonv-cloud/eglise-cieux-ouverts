@@ -50,3 +50,19 @@ test("avec le logo complet, c'est le logo complet qui est préchargé (pas le sy
   expect(tete).not.toContain('href="/logo-nav.png"')
   expect(tete.indexOf('href="/logo-text.png"')).toBeLessThan(tete.indexOf('rel="modulepreload"'))
 })
+
+test("la bannière a sa couleur avant l'arrivée de la photo (pas de zone blanche qui se remplit)", async ({ page }) => {
+  await page.route('**/foule-croix.png', route => route.abort())
+  await page.goto('/', { waitUntil: 'load' })
+  const fond = await page.locator('.block-main-hero').first().evaluate(el => getComputedStyle(el).backgroundColor)
+  expect(fond).not.toBe('rgba(0, 0, 0, 0)')
+  expect(fond).not.toBe('rgb(255, 255, 255)')
+})
+
+test("le lien « Aller au contenu » ne se voit pas tant qu'il n'a pas le focus", async ({ page }) => {
+  await page.goto('/', { waitUntil: 'load' })
+  const lien = page.locator('.skip-link')
+  expect(await lien.evaluate(el => getComputedStyle(el).opacity)).toBe('0')
+  await lien.focus()
+  expect(await lien.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+})

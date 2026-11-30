@@ -537,6 +537,11 @@ a:hover, .nav-admin-link:hover {
   transform: translateY(-200%);
 }
 .skip-link:focus { transform: none; outline: 3px solid #ffd9dc; outline-offset: 2px; }
+/* Caché par le seul décalage `translateY(-200%)`, le lien pouvait réapparaître
+   à l'écran (barre d'adresse de Safari qui se replie, rebond de défilement).
+   Transparent et insensible tant qu'il n'a pas le focus : il reste atteignable
+   au clavier, mais ne peut plus se voir par accident. */
+.skip-link:not(:focus) { opacity: 0; pointer-events: none; }
 
 /* ─── Accueil : l'affiche du diaporama flotte sur les nuages du hero ───
    Un diaporama placé juste après un hero remonte sur le bas de sa photo, au
