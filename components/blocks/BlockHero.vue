@@ -102,7 +102,10 @@ const visibilityClasses = computed(() => ({
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
+    /* `clip` et non `hidden` : `hidden` crée un conteneur de défilement et la
+       timeline du logo (`--logo-hero`, plus bas) s'y calerait au lieu de la
+       page — l'en-tête n'apparaîtrait jamais. */
+    overflow: clip;
     margin-top: -70px;
 }
 
@@ -163,6 +166,18 @@ const visibilityClasses = computed(() => ({
     max-width: 575px;
     height: auto;
     object-fit: contain;
+}
+
+/* Le logo (ou le titre) du hero pilote l'apparition du logo de l'en-tête
+   (SiteHeader.vue, `.suit-hero`) : tant qu'il est à l'écran, l'en-tête n'a pas
+   le sien, ce qui évitait le doublon des deux logos côte à côte. Marge haute =
+   hauteur de l'en-tête, pour que le fondu se fasse quand le logo glisse
+   dessous. `timeline-scope: --logo-hero` est posé sur :root (main.css). */
+.hero-name,
+.hero-title {
+    view-timeline-name: --logo-hero;
+    view-timeline-axis: block;
+    view-timeline-inset: 60px 0;
 }
 
 .hero-logo {

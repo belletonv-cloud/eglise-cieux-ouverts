@@ -1,3 +1,10 @@
+/* Rend la timeline du logo du hero (BlockHero.vue) lisible depuis l'en-tête,
+   qui n'est pas un descendant du hero. Sans hero sur la page, elle reste
+   inactive et le logo de l'en-tête s'affiche normalement. */
+:root {
+  timeline-scope: --logo-hero;
+}
+
 :root {
   color-scheme: light only;
 

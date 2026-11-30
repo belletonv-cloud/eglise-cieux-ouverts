@@ -1,7 +1,7 @@
 <template>
     <header
         class="site-header"
-        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending }"
+        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'suit-hero': !adminMode }"
         :style="headerStyle"
     >
         <div class="header-inner">
@@ -490,6 +490,28 @@ onUnmounted(() => {
    lignes. Plus bas sur ordinateur, encore un peu plus sur écran moyen. */
 .logo-complet {
     height: 42px;
+}
+
+/* Sur une page dont le hero porte un grand logo (l'accueil), le logo de
+   l'en-tête n'apparaît qu'une fois celui du hero parti sous l'en-tête : jamais
+   deux fois le même logo à l'écran. Le logo du hero donne la timeline
+   `--logo-hero` (BlockHero.vue) ; sur une page sans hero, elle est inactive et
+   le logo reste visible. Navigateur sans timelines (Firefox) : visible aussi.
+   Hors admin (on y règle le logo) et menu mobile ouvert (logo en blanc). */
+@supports (animation-timeline: view()) {
+    .site-header.suit-hero:not(.menu-open) .brand {
+        animation: logo-entete-apparait linear both;
+        animation-timeline: --logo-hero;
+        animation-range: exit 0% exit 100%;
+    }
+}
+@keyframes logo-entete-apparait {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
 }
 @media (max-width: 1240px) {
     .logo-complet {
