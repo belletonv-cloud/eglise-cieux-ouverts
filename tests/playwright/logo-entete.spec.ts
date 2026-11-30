@@ -24,3 +24,18 @@ test.describe('Logo de l\'en-tête', () => {
     expect((await (await request.get('/api/settings')).json()).logoEnTete).toBe('symbole')
   })
 })
+
+test.describe('Logo de l\'en-tête : pas de bascule au chargement', () => {
+  test.beforeEach(async ({ request }) => {
+    await resetMock(request)
+  })
+
+  test('le HTML servi contient déjà le logo choisi (pas de symbole puis bascule)', async ({ request, page }) => {
+    await request.put('/api/settings', { data: { contactEmails: ['contact@tests.fr'], logoEnTete: 'complet' } })
+    const html = await (await request.get('/')).text()
+    expect(html).toContain('src="/logo-text.png"')
+    expect(html).not.toContain('src="/logo-nav.png" alt="Cieux Ouverts" class="logo"')
+    await page.goto('/')
+    await expect(page.locator('header.site-header img.logo')).toHaveAttribute('src', '/logo-text.png')
+  })
+})

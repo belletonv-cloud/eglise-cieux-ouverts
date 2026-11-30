@@ -289,6 +289,16 @@ const {
 const { data: menuServeur } = useAsyncData("menu-navigation", () =>
     $fetch("/api/menu", { retry: 1, retryDelay: 200 }).catch(() => null),
 );
+// Logo de l'en-tête lu côté serveur (comme le menu ci-dessus) : sans cela, le
+// logo s'affichait d'abord en symbole puis basculait en « complet » une fois le
+// script chargé. `await` : le rendu SSR attend la réponse, donc le bon logo
+// est dans le HTML initial. Une lecture ratée garde le réglage par défaut.
+const { data: reglagesServeur } = await useAsyncData("reglages-entete", () =>
+    $fetch("/api/settings", { retry: 1, retryDelay: 200 }).catch(() => null),
+);
+if (reglagesServeur.value?.logoEnTete) {
+    logoEnTete.value = reglagesServeur.value.logoEnTete === "complet" ? "complet" : "symbole";
+}
 const itemsServeur = computed(() => {
     const items = menuServeur.value?.menuItems;
     return Array.isArray(items) && items.length
