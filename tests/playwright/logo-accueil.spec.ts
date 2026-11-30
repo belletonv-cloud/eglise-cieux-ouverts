@@ -1,8 +1,13 @@
 import { test, expect } from '@playwright/test'
+import { resetMock } from './helpers/reset'
 
 // Déjà sur l'accueil, cliquer sur le logo doit ramener en haut de page
 // (NuxtLink vers la même route ne faisait rien).
 test.describe("Logo depuis l'accueil", () => {
+  // Accueil par défaut (assez haut pour défiler) : sans reset, le contenu laissé
+  // par un spec précédent faisait échouer ces tests selon l'ordre d'exécution.
+  test.beforeEach(async ({ request }) => { await resetMock(request) })
+
   test('desktop : remonte en haut de page', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 900 })
