@@ -526,11 +526,15 @@ onUnmounted(() => {
    elle est inactive et le logo complet reste visible, comme sur un navigateur
    sans timelines (Firefox). Hors admin et menu mobile ouvert (logo en blanc).
    72,6 % = part de logo-text.png à droite du symbole (colonnes 155 à 565). */
-/* Le nom est coupé de `--nom-defile` (72,6 % au repos, animé par la timeline du
-   hero vers 0 %) multiplié par `--nom-actif` (1 sur une page à hero, 0 ailleurs). Ce
-   second facteur est TRANSITIONNÉ : en changeant de page, le nom se déploie
-   ou se replie en douceur au lieu de sauter — une animation qui s'arrête ne
-   peut pas, elle, être adoucie par une transition. */
+/* Le nom est masqué à droite par un dégradé (`mask-image`) dont le bord visible
+   est `--nom-visible` : 100 % = logo entier, 27,4 % = symbole seul. Le bord
+   vaut 100 % - `--nom-defile` × `--nom-actif` : `--nom-defile` est animé par la
+   timeline du hero (72,6 % au repos, 0 % une fois le hero passé) et
+   `--nom-actif` (1 sur une page à hero, 0 ailleurs) est transitionné.
+   `--nom-bande` règle la largeur du bord doux : 12 % (fondu) quand le nom
+   APPARAÎT sur une nouvelle page, 0 % (bord net, comme avant) quand il se replie
+   pour l'accueil. Une animation ne peut pas être adoucie par une transition,
+   d'où les propriétés enregistrées (@property) et la transition sur --nom-actif. */
 @property --nom-defile {
     syntax: "<percentage>";
     inherits: false;
@@ -541,9 +545,22 @@ onUnmounted(() => {
     inherits: false;
     initial-value: 0;
 }
+@property --nom-bande {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 12%;
+}
+@property --nom-visible {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 100%;
+}
 @supports (animation-timeline: view()) {
     .site-header.suit-hero:not(.menu-open) .logo-complet {
-        clip-path: inset(0 calc(var(--nom-defile) * var(--nom-actif)) 0 0);
+        --nom-visible: calc(100% - var(--nom-defile) * var(--nom-actif));
+        --nom-bande: 12%;
+        -webkit-mask-image: linear-gradient(to right, #000 var(--nom-visible), transparent calc(var(--nom-visible) + var(--nom-bande)));
+        mask-image: linear-gradient(to right, #000 var(--nom-visible), transparent calc(var(--nom-visible) + var(--nom-bande)));
         transition: --nom-actif 0.6s ease;
         animation: logo-nom-apparait linear both;
         animation-timeline: --logo-hero;
@@ -551,6 +568,7 @@ onUnmounted(() => {
     }
     .site-header.suit-hero.avec-hero:not(.menu-open) .logo-complet {
         --nom-actif: 1;
+        --nom-bande: 0%;
     }
 }
 @media (prefers-reduced-motion: reduce) {
