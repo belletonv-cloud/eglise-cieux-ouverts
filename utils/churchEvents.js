@@ -99,15 +99,32 @@ export function getNthWeekdayOfMonth(year, month, weekday, ordinal) {
   return new Date(year, month, date)
 }
 
+// « Toutes les N semaines » : `nweeks:N:jours` (ex. `nweeks:4:4` = un jeudi
+// sur quatre). Les semaines se comptent à partir de celle de `start_date` :
+// c'est la date de début qui fixe le bon jeudi.
+export const INTERVALLE_SEMAINES_MIN = 2
+export const INTERVALLE_SEMAINES_MAX = 12
+
+export function intervalleSemaines(n) {
+  const v = parseInt(n)
+  if (!Number.isFinite(v)) return 3
+  return Math.min(INTERVALLE_SEMAINES_MAX, Math.max(INTERVALLE_SEMAINES_MIN, v))
+}
+
 function weeklyRule(rp, start) {
   if (rp === 'week') return { days: [start.getDay()], interval: 1 }
   if (rp === 'biweek') return { days: [start.getDay()], interval: 2 }
-  const days = rp.split(':')[1].split(',').map(Number).sort((a, b) => a - b)
-  return { days, interval: rp.startsWith('weekly:') ? 1 : 2 }
+  const parts = rp.split(':')
+  const nweeks = rp.startsWith('nweeks:')
+  const listeJours = (nweeks ? parts[2] : parts[1]) || ''
+  let days = listeJours.split(',').filter(x => x !== '').map(Number).filter(n => n >= 0 && n <= 6).sort((a, b) => a - b)
+  if (!days.length) days = [start.getDay()]
+  const interval = nweeks ? intervalleSemaines(parts[1]) : rp.startsWith('weekly:') ? 1 : 2
+  return { days, interval }
 }
 
-function isWeekly(rp) {
-  return rp === 'week' || rp === 'biweek' || rp.startsWith('weekly:') || rp.startsWith('biweekly:')
+export function isWeekly(rp) {
+  return rp === 'week' || rp === 'biweek' || rp.startsWith('weekly:') || rp.startsWith('biweekly:') || rp.startsWith('nweeks:')
 }
 
 export function mapEvent(ev, date) {
@@ -423,6 +440,7 @@ export function sansDoublons(liste) {
 
 const JOURS_SEMAINE = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 const ORDINAUX = { 1: '1er', 2: '2e', 3: '3e', 4: '4e', 5: '5e', '-1': 'dernier' }
+const NOMBRES_EN_LETTRES = { 2: 'deux', 3: 'trois', 4: 'quatre', 5: 'cinq', 6: 'six' }
 
 /** « chaque mardi », « un jeudi sur deux », « le dernier dimanche du mois »… ou null. */
 export function libelleRecurrence(evt) {
@@ -442,6 +460,15 @@ export function libelleRecurrence(evt) {
       if (!jours.length) continue
       const liste = jours.length > 1 ? `${jours.slice(0, -1).join(', ')} et ${jours.at(-1)}` : jours[0]
       morceaux.push(r.startsWith('weekly:') ? `chaque ${liste}` : `un ${liste} sur deux`)
+    } else if (r.startsWith('nweeks:')) {
+      const [, n, liste0] = r.split(':')
+      const jours = String(liste0 || '').split(',').filter(x => x !== '').map(Number).filter(n => n >= 0 && n <= 6)
+        .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(n => JOURS_SEMAINE[n])
+      if (!jours.length && debut) jours.push(JOURS_SEMAINE[debut.getDay()])
+      if (!jours.length) continue
+      const liste = jours.length > 1 ? `${jours.slice(0, -1).join(', ')} et ${jours.at(-1)}` : jours[0]
+      const k = intervalleSemaines(n)
+      morceaux.push(`un ${liste} sur ${NOMBRES_EN_LETTRES[k] || k}`)
     } else if (r.startsWith('monthly_weekday:')) {
       const [, ord, jour] = r.split(':')
       const o = ORDINAUX[String(parseInt(ord))]
