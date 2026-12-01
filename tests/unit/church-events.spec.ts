@@ -230,3 +230,30 @@ test.describe('utils/churchEvents — cartes sans doublons ni passé', () => {
     expect(fusionnerRecurrences(['un jeudi sur deux', 'chaque mardi'])).toEqual(['chaque mardi', 'un jeudi sur deux'])
   })
 })
+
+test.describe('utils/churchEvents — toutes les N semaines', () => {
+  // Cas réel : « Autel de Louange », un jeudi sur 4 à partir du 17/12/2026.
+  const autel = ev({ start_date: '2026-12-17', repeat_period: 'nweeks:4:4' })
+
+  test('prochaines dates : le jeudi, toutes les 4 semaines à partir du début', () => {
+    expect(jours(buildEventList([autel], { now: '2026-12-01T12:00:00' })).slice(0, 4))
+      .toEqual(['2026-12-17', '2027-01-14', '2027-02-11', '2027-03-11'])
+  })
+
+  test('série commencée depuis longtemps : le rythme part toujours de la date de début', () => {
+    expect(jours(buildEventList([autel], { now: '2027-06-01T12:00:00' })).slice(0, 2))
+      .toEqual(['2027-06-03', '2027-07-01'])
+  })
+
+  test('agenda (historique) et date de fin', () => {
+    const fini = ev({ start_date: '2026-12-17', end_date: '2027-02-20', repeat_period: 'nweeks:4:4' })
+    const dates = jours(buildEventList([fini], { now: '2027-03-01T12:00:00', futureOnly: false }))
+    expect(dates).toEqual(['2026-12-17', '2027-01-14', '2027-02-11'])
+  })
+
+  test('rythme lisible', () => {
+    expect(libelleRecurrence({ repeat_period: 'nweeks:4:4' })).toBe('un jeudi sur quatre')
+    expect(libelleRecurrence({ repeat_period: 'nweeks:3:2,4' })).toBe('un mardi et jeudi sur trois')
+    expect(libelleRecurrence({ repeat_period: 'nweeks:8:', debutSerie: '2026-12-17' })).toBe('un jeudi sur 8')
+  })
+})

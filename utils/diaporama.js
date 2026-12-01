@@ -7,7 +7,7 @@
 // celui d'UTC ni du serveur : un événement du jeudi reste affiché jusqu'à
 // jeudi minuit heure française.
 
-import { cleEvenement, libelleRecurrence } from './churchEvents.js'
+import { cleEvenement, libelleRecurrence, isWeekly } from './churchEvents.js'
 import { modelePourImage, textesAfficheSeance } from './posterTemplates.js'
 
 const FORMAT_JOUR = /^\d{4}-\d{2}-\d{2}$/
@@ -128,11 +128,12 @@ export function dateDansNomImage(url) {
 }
 
 // Réunion qui revient chaque semaine (ou une semaine sur deux) : jamais
-// ajoutée d'office au diaporama.
+// ajoutée d'office au diaporama. Une série « toutes les N semaines » à partir
+// de 3 semaines (un jeudi sur 4…) est rare : elle reste un événement à annoncer.
 export function estHebdomadaire(evt) {
   return String(evt?.repeat_period || '')
     .split('|')
-    .some((r) => r === 'week' || r === 'biweek' || r.startsWith('weekly:') || r.startsWith('biweekly:'))
+    .some((r) => isWeekly(r) && !(r.startsWith('nweeks:') && parseInt(r.split(':')[1]) >= 3))
 }
 
 // Titre sans emoji (« Repas en commun - Agape 🥘 » → « Repas en commun - Agape ») :

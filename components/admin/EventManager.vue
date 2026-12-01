@@ -99,12 +99,25 @@
                   >
                     <option value="weekly">Chaque semaine</option>
                     <option value="biweekly">Toutes les 2 semaines</option>
+                    <option value="nweeks">Toutes les N semaines…</option>
                     <option value="month">Chaque mois (même date)</option>
                     <option value="monthly_weekday">Même jour du mois…</option>
                   </select>
                   <button type="button" class="rule-remove-btn" @click="removeRule(ri)" title="Supprimer cette règle">×</button>
                 </div>
-                <div v-if="getRuleType(ruleStr) === 'weekly' || getRuleType(ruleStr) === 'biweekly'" class="day-pills">
+                <label v-if="getRuleType(ruleStr) === 'nweeks'" class="nweeks-row">
+                  Toutes les
+                  <input
+                    type="number" inputmode="numeric"
+                    :min="INTERVALLE_SEMAINES_MIN" :max="INTERVALLE_SEMAINES_MAX"
+                    :value="getRuleInterval(ruleStr)"
+                    class="nweeks-input"
+                    aria-label="Nombre de semaines entre deux séances"
+                    @change="setRuleInterval(ri, $event.target.value)"
+                  />
+                  semaines, à compter de la date de début
+                </label>
+                <div v-if="['weekly', 'biweekly', 'nweeks'].includes(getRuleType(ruleStr))" class="day-pills">
                   <button
                     v-for="(label, di) in DAY_PILL_LABELS" :key="di"
                     type="button"
@@ -259,7 +272,7 @@
 
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { expandRecurring, isoDay, agendaDe, visibleSur, AGENDA_CIEUX_OUVERTS, AGENDA_BRAS_OUVERTS, AGENDA_LES_DEUX, SOURCE_LES_DEUX, COULEURS_EVENEMENT, couleurEvenement, libelleRecurrence } from '~/utils/churchEvents.js'
+import { expandRecurring, intervalleSemaines, INTERVALLE_SEMAINES_MIN, INTERVALLE_SEMAINES_MAX, isoDay, agendaDe, visibleSur, AGENDA_CIEUX_OUVERTS, AGENDA_BRAS_OUVERTS, AGENDA_LES_DEUX, SOURCE_LES_DEUX, COULEURS_EVENEMENT, couleurEvenement, libelleRecurrence } from '~/utils/churchEvents.js'
 import { uploadImage, listUploadedImages, estImageDistante, importerImageDistante } from '~/utils/imageUpload.js'
 import ImageAgenda from '~/components/ImageAgenda.vue'
 import { MODELES_AFFICHES, CHOIX_JOURS, modelePourImage, modelePourEvenement, modeleParId, reglagesAffiche, urlAffiche } from '~/utils/posterTemplates.js'
@@ -350,6 +363,11 @@ function formatSingleRule(rp) {
     const labels = rp.split(':')[1].split(',').map(Number).map(d => DAY_FR_SHORT[d]).join(', ')
     return `${labels} / 2 sem.`
   }
+  if (rp.startsWith('nweeks:')) {
+    const p = rp.split(':')
+    const labels = String(p[2] || '').split(',').filter(x => x !== '').map(Number).map(d => DAY_FR_SHORT[d]).join(', ')
+    return `${labels} / ${intervalleSemaines(p[1])} sem.`
+  }
   if (rp.startsWith('monthly_weekday:')) {
     const p = rp.split(':')
     const n = parseInt(p[1]), d = parseInt(p[2])
@@ -391,6 +409,7 @@ function getRuleType(ruleStr) {
   if (!ruleStr) return ''
   if (ruleStr === 'week' || ruleStr.startsWith('weekly:'))   return 'weekly'
   if (ruleStr === 'biweek' || ruleStr.startsWith('biweekly:')) return 'biweekly'
+  if (ruleStr.startsWith('nweeks:')) return 'nweeks'
   if (ruleStr === 'month') return 'month'
   if (ruleStr.startsWith('monthly_weekday:')) return 'monthly_weekday'
   return ''
@@ -405,6 +424,11 @@ function setRuleType(index, val) {
   if (val === 'month') newRule = 'month'
   else if (val === 'weekly')   newRule = `weekly:${defaultDay}`
   else if (val === 'biweekly') newRule = `biweekly:${defaultDay}`
+  else if (val === 'nweeks') {
+    // On garde le(s) jour(s) déjà cochés quand on vient de « chaque semaine ».
+    const jours = getRuleDays(arr[index])
+    newRule = `nweeks:3:${(jours.length ? jours : [defaultDay]).join(',')}`
+  }
   else if (val === 'monthly_weekday') {
     if (form.value.start_date) {
       const d = new Date(form.value.start_date + 'T00:00:00')
@@ -425,14 +449,29 @@ function getRuleDays(ruleStr) {
   }
   if (ruleStr.startsWith('weekly:') || ruleStr.startsWith('biweekly:'))
     return ruleStr.split(':')[1].split(',').map(Number)
+  if (ruleStr.startsWith('nweeks:'))
+    return String(ruleStr.split(':')[2] || '').split(',').filter(x => x !== '').map(Number)
   return []
+}
+
+function getRuleInterval(ruleStr) {
+  return intervalleSemaines(String(ruleStr || '').split(':')[1])
+}
+
+function setRuleInterval(index, val) {
+  const arr = (form.value.repeat_period || '').split('|').filter(Boolean)
+  const ruleStr = arr[index]
+  if (!ruleStr?.startsWith('nweeks:')) return
+  arr[index] = `nweeks:${intervalleSemaines(val)}:${getRuleDays(ruleStr).join(',')}`
+  setRulesArray(arr)
 }
 
 function toggleRuleDay(index, jsWeekday) {
   const arr = (form.value.repeat_period || '').split('|').filter(Boolean)
   const ruleStr = arr[index]
   if (!ruleStr) return
-  const prefix = (ruleStr.startsWith('biweekly:') || ruleStr === 'biweek') ? 'biweekly' : 'weekly'
+  const prefix = ruleStr.startsWith('nweeks:') ? `nweeks:${getRuleInterval(ruleStr)}`
+    : (ruleStr.startsWith('biweekly:') || ruleStr === 'biweek') ? 'biweekly' : 'weekly'
   const days = [...getRuleDays(ruleStr)]
   const idx = days.indexOf(jsWeekday)
   if (idx >= 0) {
@@ -982,6 +1021,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown, true))
   padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
 }
 .recurrence-rule-head { display: flex; align-items: center; gap: 8px; }
+.event-form .nweeks-row { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.9em; }
+.event-form .nweeks-input { width: 4.5em; flex: none; }
 .recurrence-type-select {
   flex: 1; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px;
   font-size: 0.85em; background: white;
