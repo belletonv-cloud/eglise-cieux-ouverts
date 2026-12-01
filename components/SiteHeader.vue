@@ -1,7 +1,7 @@
 <template>
     <header
         class="site-header"
-        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'suit-hero': !adminMode, 'avec-hero': pageAvecHero }"
+        :class="{ scrolled: isScrolled, 'menu-open': menuOpen, 'menu-pending': menuPending, 'suit-hero': !adminMode, 'avec-hero': pageAvecHero, 'souris': sourisActive }"
         :style="headerStyle"
     >
         <div class="header-inner">
@@ -91,6 +91,7 @@
             <button
                 ref="burgerEl"
                 @click="toggleMenu"
+                @pointerdown="sourisActive = true"
                 class="burger"
                 :aria-label="menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'"
                 aria-controls="mobile-navigation"
@@ -108,7 +109,7 @@
             </a>
         </div>
 
-        <nav id="mobile-navigation" ref="mobileNavEl" class="nav-mobile" aria-label="Navigation mobile" :style="menuBgStyle">
+        <nav id="mobile-navigation" ref="mobileNavEl" class="nav-mobile" aria-label="Navigation mobile" :style="menuBgStyle" @pointerdown="sourisActive = true">
             <div class="nav-links">
                 <template v-for="item in navItems" :key="item.id">
                     <NuxtLink
@@ -195,6 +196,12 @@ const membreLinkLabel = computed(() =>
 );
 
 const burgerEl = ref(null);
+// Vrai après un toucher ou un clic dans l'en-tête, faux dès qu'une touche est
+// pressée. Le menu donne le focus à son premier lien à l'ouverture : sur
+// iPhone, ce focus programmé affichait le contour rouge (:focus-visible) alors
+// que l'utilisateur n'avait pas touché au clavier. Ce contour ne sert qu'à la
+// navigation au clavier ; il est donc masqué pour les touchers seulement.
+const sourisActive = ref(false);
 const mobileNavEl = ref(null);
 
 // Éléments atteignables au clavier tant que le menu mobile est ouvert : le
@@ -205,6 +212,8 @@ function focusablesDuMenu() {
 }
 
 function handleEscape(e) {
+    // Un clavier reprend la main : le contour de focus redevient visible.
+    sourisActive.value = false;
     if (!menuOpen.value) return;
     if (e.key === "Escape") {
         closeMenu();
@@ -537,6 +546,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.site-header.souris .burger:focus-visible,
+.site-header.souris .nav-mobile a:focus-visible {
+    outline: none;
+}
 .site-header.menu-pending .nav-desktop,
 .site-header.menu-pending .nav-mobile {
     visibility: hidden;
