@@ -577,7 +577,7 @@ function wrapperClick(id, ev) {
     // bloc depuis un élément additionnel EN COURS DE POSITIONNEMENT, sous
     // peine de rouvrir/re-render la sidebar en pleine interaction et avaler
     // le drag/resize en cours.
-    if (ev && ev.target && ev.target.closest && (ev.target.closest(".bee-el-drag") || ev.target.closest(".bee-validate-btn") || ev.target.closest(".dia-telecharger"))) return;
+    if (ev && ev.target && ev.target.closest && (ev.target.closest(".bee-el-drag") || ev.target.closest(".bee-validate-btn") || ev.target.closest(".dia-telecharger, .dia-fleche, .dia-mini, .dia-point"))) return;
     onBlockSelected(id)
     try {
         if (editingBlockId && editingBlockId.value !== id) {
