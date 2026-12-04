@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import {
   jourParis, estPerimee, slidesAffichees, slidesAgenda, verifierSlide, slideAnnonce,
   heuresDansTexte, dateDansNomImage, fusionnerSlides, titreNet, legendeDe, debutTexte,
+  nomFichierSlide, extensionImage,
 } from '../../utils/diaporama.js'
 import { buildEventList } from '../../utils/churchEvents.js'
 import { BLOCK_TYPES } from '../../utils/blockTypes.js'
@@ -222,5 +223,25 @@ test.describe('utils/diaporama — alignement sur l\'agenda', () => {
     const { remplacees } = slidesAgenda(evenements(fiches, '2026-11-26T08:00:00'), [NOEL], { aujourdhui: '2026-11-26', jours: 30 })
     expect(remplacees).toEqual([])
     expect(verifierSlide(NOEL, evenements(fiches, '2026-11-26T08:00:00'), '2026-11-26')).toEqual([])
+  })
+})
+
+test.describe('utils/diaporama — téléchargement d\'une affiche', () => {
+  test('nom de fichier : titre sans accents, date de la séance pour une affiche de l\'agenda', () => {
+    const slide = { agenda: true, titre: 'Soirée Louanges & Prières', fin: '2026-12-09', alt: '' }
+    expect(nomFichierSlide(slide)).toBe('soiree-louanges-prieres-2026-12-09.jpg')
+  })
+  test('nom de fichier : légende manuelle ou début du texte alternatif', () => {
+    expect(nomFichierSlide({ legende: 'Baptêmes le 10 janvier' })).toBe('baptemes-le-10-janvier.jpg')
+    expect(nomFichierSlide({ alt: 'Librairie éphémère, dès aujourd\'hui : livres.' })).toBe('librairie-ephemere-des-aujourd-hui-livres.jpg')
+  })
+  test('nom de fichier : repli sans texte', () => {
+    expect(nomFichierSlide({}, 3)).toBe('affiche-3.jpg')
+  })
+  test('extension : d\'après le type MIME, sinon l\'adresse', () => {
+    expect(extensionImage('image/png')).toBe('png')
+    expect(extensionImage('image/jpeg')).toBe('jpg')
+    expect(extensionImage('', '/images/slides/noel.webp?v=2')).toBe('webp')
+    expect(extensionImage('', '/x')).toBe('jpg')
   })
 })
