@@ -123,8 +123,9 @@
         </div>
       </div>
       </div>
-      <div v-if="slides.length > 1" class="dia-commandes">
+      <div v-if="slides.length > 1 || telechargementAffiche" class="dia-commandes">
         <button
+          v-if="slides.length > 1"
           type="button"
           class="dia-pause"
           :aria-label="enPause ? playLabel : pauseLabel"
@@ -135,7 +136,7 @@
           <span v-if="enPause" aria-hidden="true">▶</span>
           <span v-else aria-hidden="true">❚❚</span>
         </button>
-        <div v-if="!avecMosaique" class="dia-points">
+        <div v-if="!avecMosaique && slides.length > 1" class="dia-points">
           <button
             v-for="(slide, i) in slides"
             :key="i"
@@ -148,6 +149,20 @@
             @click="allerA(i, true)"
           ></button>
         </div>
+        <!-- Télécharger l'affiche montrée : l'image d'origine, ou pour une
+             affiche de l'agenda, l'affiche dessinée avec sa date et son heure. -->
+        <button
+          v-if="telechargementAffiche"
+          type="button"
+          class="dia-telecharger"
+          data-testid="diaporama-telecharger"
+          :disabled="telechargementEnCours"
+          :style="{ color: textColor, borderColor: textColor }"
+          @click="telecharger"
+        >
+          <span aria-hidden="true">⬇</span>
+          <span>{{ telechargementEnCours ? downloadBusyLabel : downloadLabel }}</span>
+        </button>
       </div>
       <!-- Admin : l'état de l'alignement avec l'agenda, visible sans faire
            défiler les affiches une à une. -->
@@ -174,10 +189,12 @@ import {
   slidesAffichees,
   slidesAgenda,
   legendeDe,
+  extensionImage,
+  nomFichierSlide,
   titreNet,
   verifierSlide,
 } from '~/utils/diaporama.js'
-import { modelePourImage } from '~/utils/posterTemplates.js'
+import { afficheSeance, modelePourImage } from '~/utils/posterTemplates.js'
 import ImageAgenda from '~/components/ImageAgenda.vue'
 import { RACCORD, raccordCss } from '~/utils/raccordBanniere.js'
 
@@ -193,6 +210,8 @@ const props = defineProps({
   pauseLabel: { type: String, default: 'Mettre le diaporama en pause' },
   playLabel: { type: String, default: 'Relancer le diaporama' },
   slideLabel: { type: String, default: 'Affiche' },
+  downloadLabel: { type: String, default: "Télécharger l'affiche" },
+  downloadBusyLabel: { type: String, default: 'Préparation…' },
   agenda: { type: Boolean, default: true },
   agendaHebdo: { type: Boolean, default: true },
   legendes: { type: Boolean, default: true },
@@ -360,6 +379,48 @@ function aller(delta, parVisiteur = false) {
   const n = slides.value.length
   if (!n) return
   allerA((position.value + delta + n) % n, parVisiteur)
+}
+
+// ─── Téléchargement ───────────────────────────────────────────────────────
+// Le fichier est d'abord lu (fetch) puis proposé avec un nom lisible : sans
+// cela, l'attribut `download` est ignoré pour une image d'un autre site et le
+// navigateur l'ouvrirait au lieu de l'enregistrer. Si la lecture échoue
+// (image d'un site qui l'interdit), l'image s'ouvre dans un nouvel onglet,
+// d'où on peut toujours l'enregistrer.
+const telechargementEnCours = ref(false)
+const telechargementAffiche = true
+
+async function sourceTelechargement(slide) {
+  const src = image(slide)
+  const modele = slide.agenda ? modelePourImage(src) : null
+  if (!modele) return src
+  return afficheSeance(modele, { date: slide.date, heure: slide.heure, titre: slide.titre, rythme: slide.rythme, url: src, echelle: 1 })
+}
+
+async function telecharger() {
+  const slide = slides.value[position.value]
+  if (!slide || telechargementEnCours.value) return
+  telechargementEnCours.value = true
+  let url = ''
+  try {
+    url = await sourceTelechargement(slide)
+    if (!url) return
+    const reponse = await fetch(url, { signal: AbortSignal.timeout(20000) })
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`)
+    const blob = await reponse.blob()
+    const lien = document.createElement('a')
+    const objet = URL.createObjectURL(blob)
+    lien.href = objet
+    lien.download = nomFichierSlide(slide, position.value + 1, extensionImage(blob.type, url))
+    document.body.appendChild(lien)
+    lien.click()
+    lien.remove()
+    setTimeout(() => URL.revokeObjectURL(objet), 10000)
+  } catch {
+    if (url) window.open(url, '_blank', 'noopener')
+  } finally {
+    telechargementEnCours.value = false
+  }
 }
 
 // ─── Mosaïque ─────────────────────────────────────────────────────────────
@@ -617,6 +678,23 @@ onUnmounted(() => {
 }
 .dia-pause:hover { opacity: 1; }
 .dia-pause:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.dia-telecharger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid;
+  background: transparent;
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.dia-telecharger:hover { opacity: 1; }
+.dia-telecharger:disabled { cursor: progress; opacity: 0.6; }
+.dia-telecharger:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .dia-points {
   display: flex;
   gap: 10px;

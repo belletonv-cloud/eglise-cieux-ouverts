@@ -354,3 +354,32 @@ export function legendeDe(slide) {
   const propre = String(slide.legende || '').trim()
   return { titre: propre || debutTexte(slide.alt), detail: '' }
 }
+
+// Nom du fichier quand on télécharge une affiche : lisible, sans accents ni
+// caractères refusés par Windows, avec la date de la séance si on la connaît.
+// « Soirée Louanges & Prières » du 9 décembre → soiree-louanges-prieres-2026-12-09.jpg
+export function nomFichierSlide(slide, numero = 1, extension = 'jpg') {
+  const brut = slide?.agenda ? slide.titre : (String(slide?.legende || '').trim() || debutTexte(slide?.alt))
+  const base = String(brut || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '')
+  const jour = slide?.agenda && slide.fin && FORMAT_JOUR.test(slide.fin) ? slide.fin : ''
+  const nom = [base || `affiche-${numero}`, jour].filter(Boolean).join('-')
+  return `${nom}.${extension}`
+}
+
+// Extension du fichier d'après le type de l'image téléchargée (repli : son adresse).
+export function extensionImage(type, url = '') {
+  const t = String(type || '').toLowerCase()
+  if (t.includes('png')) return 'png'
+  if (t.includes('webp')) return 'webp'
+  if (t.includes('gif')) return 'gif'
+  if (t.includes('jpeg') || t.includes('jpg')) return 'jpg'
+  const m = String(url).split(/[?#]/)[0].match(/\.(png|webp|gif|jpe?g)$/i)
+  return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg'
+}
