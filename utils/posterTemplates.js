@@ -307,6 +307,17 @@ MODELES_AFFICHES.push(
     ],
   },
   {
+    // Visuel fini (texte déjà dans l'image) : sans zone à remplir, donc rien à
+    // écrire. Choisi à la main dans la liste ; jamais proposé d'office.
+    id: 'soiree-louanges-caladea',
+    libelle: 'Soirée Louanges & Prières (visuel Caladea, fixe)',
+    motsCles: [],
+    fond: '/affiches/modeles/soiree-louanges-caladea.jpg',
+    largeur: 1600,
+    hauteur: 900,
+    zones: [],
+  },
+  {
     id: 'autel-de-louange',
     libelle: 'Autel de louanges (rythme et heure)',
     motsCles: ['autel de louange'],
