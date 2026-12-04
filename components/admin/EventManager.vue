@@ -670,6 +670,14 @@ async function api(path, opts = {}) {
   const res = await fetch(`${apiUrl}${path}`, {
     ...opts,
     headers: h,
+    // Jamais le cache HTTP du navigateur : le site public lit la MÊME adresse
+    // (`/api/church-events?include_exceptions=1&size=100`) sans jeton, et le
+    // Worker la sert avec `Cache-Control: public, max-age=60`. Le navigateur
+    // ressortait cette copie à l'admin juste après un enregistrement : la
+    // fiche rouverte montrait l'ancienne image (affiche automatique « qui ne
+    // reste pas ») ou l'ancienne date de fin, et l'enregistrer à nouveau
+    // écrasait la modification avec ces valeurs périmées.
+    cache: 'no-store',
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)

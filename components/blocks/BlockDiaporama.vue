@@ -79,6 +79,7 @@
               <span v-if="legendeDe(slide).detail" class="dia-legende-detail">{{ legendeDe(slide).detail }}</span>
             </p>
             <span v-if="isAdmin && slide.agenda" class="dia-badge dia-badge-agenda">{{ ADMIN.badgeAgenda }}</span>
+            <span v-else-if="isAdmin && badgeNonPubliee(slide)" class="dia-badge dia-badge-brouillon" data-testid="diaporama-badge-brouillon">{{ badgeNonPubliee(slide) }}</span>
             <span v-else-if="isAdmin && alertesParSlide.get(slide)?.length" class="dia-badge dia-badge-alerte">{{ ADMIN.badgeAlerte }}</span>
           </div>
         </div>
@@ -182,6 +183,8 @@ import { computed, inject, onMounted, onUnmounted, ref, resolveComponent, watch 
 import { fieldFontStyle } from '~/utils/fonts.js'
 import { sourceSure } from '~/utils/safeLink.js'
 import {
+  estAVenir,
+  estNonPubliee,
   estPerimee,
   fusionnerSlides,
   jourLisible,
@@ -272,7 +275,11 @@ const nbAgenda = computed(() => agendaCalcule.value.ajoutees.length)
 // montrée nulle part, admin compris : seule la liste du bloc (menu latéral)
 // la garde, pour qu'on puisse la retirer.
 const remplacees = computed(() => new Set(agendaCalcule.value.remplacees))
-const manuelles = computed(() => slidesAffichees(props.items, jour.value).filter((s) => !remplacees.value.has(s)))
+// Brouillons et affiches programmées (« Afficher à partir du ») : montrés
+// seulement dans l'admin, avec une étiquette, pour être vérifiés avant leur
+// sortie. Les visiteurs ne les voient pas.
+const manuelles = computed(() => slidesAffichees(props.items, jour.value, { avecNonPubliees: isAdmin.value })
+  .filter((s) => !remplacees.value.has(s)))
 const slides = computed(() => fusionnerSlides(manuelles.value, agendaCalcule.value.ajoutees))
 // Affiches de la liste qui ne sont plus montrées : à retirer du bloc.
 const masquees = computed(() => {
@@ -286,6 +293,13 @@ const masquees = computed(() => {
 const ADMIN = {
   badgeAgenda: "📅 Depuis l'agenda (à modifier dans Événements)",
   badgeAlerte: "⚠ À vérifier : ne correspond plus à l'agenda",
+  badgeBrouillon: "🕓 Pas encore publiée : visible seulement dans l'admin",
+  badgeProgrammee: (jour) => `🕓 Publiée à partir du ${jour}`,
+}
+function badgeNonPubliee(slide) {
+  if (slide.agenda || !estNonPubliee(slide, jour.value)) return ''
+  if (slide.brouillon) return ADMIN.badgeBrouillon
+  return estAVenir(slide, jour.value) ? ADMIN.badgeProgrammee(jourLisible(slide.debut)) : ''
 }
 const alertesParSlide = computed(() => {
   const m = new Map()
@@ -614,6 +628,7 @@ onUnmounted(() => {
 }
 .dia-badge-agenda { background: #1f5fa8; }
 .dia-badge-alerte { background: #d35400; }
+.dia-badge-brouillon { background: #5b4b8a; }
 .dia-verif {
   margin-top: 16px;
   padding: 12px 16px;

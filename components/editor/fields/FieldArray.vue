@@ -69,6 +69,17 @@
               :value="item[sub.key] || ''"
               @change="updateItem(idx, sub.key, ($event.target as HTMLInputElement).value)"
             />
+            <label
+              v-else-if="sub.type === 'boolean'"
+              class="sub-field-case"
+            >
+              <input
+                type="checkbox"
+                :checked="!!item[sub.key]"
+                @change="updateItem(idx, sub.key, ($event.target as HTMLInputElement).checked)"
+              />
+              {{ sub.caseLabel || 'Oui' }}
+            </label>
             <FieldImage
               v-else-if="sub.type === 'image'"
               :value="item[sub.key]"
@@ -185,7 +196,7 @@ function emitChange() {
   setTimeout(() => { isEditing = false }, 0)
 }
 
-function updateItem(idx: number, prop: string, val: string) {
+function updateItem(idx: number, prop: string, val: string | boolean) {
   localItems.value[idx] = { ...localItems.value[idx], [prop]: val }
   emitChange()
 }
@@ -245,6 +256,7 @@ function addItem() {
 .sub-field { display: flex; flex-direction: column; gap: 3px; }
 .sub-field-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sub-field-label { font-size: 0.7em; color: #888; font-weight: 500; }
+.sub-field-case { display: flex; align-items: center; gap: 6px; font-size: 0.85em; cursor: pointer; }
 .sub-field-size-input { font-size: 0.72em; background: #fff; border: 1px solid #ddd; border-radius: 5px; color: #555; padding: 2px 5px; width: 48px; }
 .field-input, .field-textarea { width: 100%; padding: 7px 10px; background: #fff; border: 1px solid #ddd; border-radius: 6px; color: #1a1a2e; font-size: 0.88em; outline: none; font-family: inherit; }
 .field-textarea { resize: vertical; min-height: 60px; }

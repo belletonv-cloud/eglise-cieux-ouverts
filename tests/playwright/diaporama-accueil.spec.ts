@@ -60,6 +60,31 @@ test.describe('Diaporama d\'affiches en page d\'accueil', () => {
     await expect(page.getByTestId('diaporama-verif')).toContainText('1 affiche dépassée ou remplacée', { timeout: 15000 })
   })
 
+  test('affiche en brouillon ou programmée : cachée aux visiteurs, montrée et étiquetée dans l\'admin', async ({ page, request }) => {
+    const items = [
+      ...DIAPORAMA.props.items,
+      { image: '/images/slides/ecole-du-disciple-janvier.jpg', alt: 'Affiche brouillon D', link: '', brouillon: true },
+      { image: '/images/slides/soiree-cieux-ouverts-2026-11-27.jpg', alt: 'Affiche programmée E', link: '', debut: jour(3) },
+    ]
+    const res = await request.put('/api/pages/accueil', { data: { blocks: [{ ...DIAPORAMA, props: { ...DIAPORAMA.props, items } }] } })
+    expect(res.ok()).toBe(true)
+
+    await page.goto('/')
+    const bloc = page.locator('.block-diaporama')
+    await expect(bloc).toBeVisible({ timeout: 15000 })
+    await expect(bloc.locator('img.dia-image')).toHaveCount(3)
+    await expect(bloc.getByAltText('Affiche brouillon D')).toHaveCount(0)
+    await expect(bloc.getByAltText('Affiche programmée E')).toHaveCount(0)
+
+    await page.goto('/?admin=true')
+    await expect(bloc).toBeVisible({ timeout: 15000 })
+    await expect(bloc.locator('img.dia-image')).toHaveCount(5)
+    const badges = bloc.getByTestId('diaporama-badge-brouillon')
+    await expect(badges).toHaveCount(2)
+    await expect(badges.first()).toContainText('Pas encore publiée')
+    await expect(badges.nth(1)).toContainText('Publiée à partir du')
+  })
+
   test('flèches, points et pause', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')

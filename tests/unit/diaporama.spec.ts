@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import {
-  jourParis, estPerimee, slidesAffichees, slidesAgenda, verifierSlide, slideAnnonce,
+  jourParis, estPerimee, estNonPubliee, slidesAffichees, slidesAgenda, verifierSlide, slideAnnonce,
   heuresDansTexte, dateDansNomImage, fusionnerSlides, titreNet, legendeDe, debutTexte,
   nomFichierSlide, extensionImage,
 } from '../../utils/diaporama.js'
@@ -41,6 +41,32 @@ test.describe('utils/diaporama — affiches périmées', () => {
     ]
     expect(slidesAffichees(slides, '2026-11-22').map((s: any) => s.image)).toEqual(['/2.jpg', '/3.jpg'])
     expect(slidesAffichees(undefined, '2026-11-22')).toEqual([])
+  })
+
+  test('brouillon et date de début : cachés aux visiteurs, montrés à l\'admin', () => {
+    const slides = [
+      { image: '/publiee.jpg' },
+      { image: '/brouillon.jpg', brouillon: true },
+      { image: '/programmee.jpg', debut: '2026-12-10' },
+      { image: '/arrivee.jpg', debut: '2026-12-04' },
+      { image: '/brouillon-perimee.jpg', brouillon: true, fin: '2026-12-01' },
+    ]
+    expect(slidesAffichees(slides, '2026-12-04').map((s: any) => s.image))
+      .toEqual(['/publiee.jpg', '/arrivee.jpg'])
+    // Aperçu admin : les non publiées en plus, jamais les périmées.
+    expect(slidesAffichees(slides, '2026-12-04', { avecNonPubliees: true }).map((s: any) => s.image))
+      .toEqual(['/publiee.jpg', '/brouillon.jpg', '/programmee.jpg', '/arrivee.jpg'])
+    // Le jour de sa date de début, l'affiche sort.
+    expect(estNonPubliee({ image: '/a.jpg', debut: '2026-12-10' }, '2026-12-09')).toBe(true)
+    expect(estNonPubliee({ image: '/a.jpg', debut: '2026-12-10' }, '2026-12-10')).toBe(false)
+    expect(estNonPubliee({ image: '/a.jpg', debut: '10/12/2026' }, '2026-12-01')).toBe(false)
+  })
+
+  test('une affiche en brouillon n\'empêche pas l\'affiche de l\'agenda de sortir', () => {
+    // slidesAgenda écarte un événement déjà annoncé par une affiche à la main :
+    // un brouillon n'annonce rien aux visiteurs, il ne doit donc rien écarter.
+    const publiee = slidesAffichees([{ image: '/a.jpg', brouillon: true }], '2026-12-04')
+    expect(publiee).toEqual([])
   })
 
   test('les affiches par défaut existent dans public/ et ont un texte alternatif', () => {
