@@ -213,6 +213,12 @@ export function slidesAgenda(evenements, manuelles, { aujourdhui, jours = 30, ma
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })()
   const affichees = slidesAffichees(manuelles, aujourdhui)
+  // Affiches posées à la main mais pas encore publiées (brouillon, ou date de
+  // début à venir) : elles annoncent un événement qui ne doit PAS sortir
+  // avant l'heure. Sans cela, la fiche de l'agenda, qui a son image, passerait
+  // devant au public alors que l'affiche à la main est volontairement cachée.
+  const retenues = slidesAffichees(manuelles, aujourdhui, { avecNonPubliees: true })
+    .filter((s) => estNonPubliee(s, aujourdhui))
   const vues = new Set()
   const affichesVues = new Set()
   const ajoutees = []
@@ -232,6 +238,10 @@ export function slidesAgenda(evenements, manuelles, { aujourdhui, jours = 30, ma
     if (estHebdomadaire(evt) && !auto && !hebdo) continue
     const cle = motsCles(cleEvenement(evt.titre)).join(' ') || `id-${evt.id}`
     if (vues.has(cle)) continue
+    if (retenues.some((s) => occurrencesAnnoncees(s, evenements).some((e) => e.id === evt.id))) {
+      vues.add(cle)
+      continue
+    }
     // Une affiche posée à la main n'empêche pas l'affiche automatique de
     // l'agenda : c'est elle qui la remplace (voir `remplacees`).
     // Couverte seulement par une affiche dont CET événement est la meilleure

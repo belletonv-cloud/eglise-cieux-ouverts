@@ -62,11 +62,20 @@ test.describe('utils/diaporama — affiches périmées', () => {
     expect(estNonPubliee({ image: '/a.jpg', debut: '10/12/2026' }, '2026-12-01')).toBe(false)
   })
 
-  test('une affiche en brouillon n\'empêche pas l\'affiche de l\'agenda de sortir', () => {
-    // slidesAgenda écarte un événement déjà annoncé par une affiche à la main :
-    // un brouillon n'annonce rien aux visiteurs, il ne doit donc rien écarter.
-    const publiee = slidesAffichees([{ image: '/a.jpg', brouillon: true }], '2026-12-04')
-    expect(publiee).toEqual([])
+  test('une affiche en brouillon retient aussi celle de l\'agenda : rien ne sort avant la publication', () => {
+    const opts = { aujourdhui: '2026-11-20', jours: 30, hebdo: false }
+    const titres = (manuelles: any[]) => slidesAgenda(evenements(), manuelles, opts).ajoutees.map((s: any) => s.titre)
+    // Une affiche à la main encore affichée est remplacée / couvre l'événement
+    // ; en brouillon, elle masque l'événement au public de la même façon.
+    const sansAffiche = titres([])
+    expect(sansAffiche.some((t: string) => t.includes('Noël'))).toBe(true)
+    expect(titres([{ ...NOEL, brouillon: true }]).some((t: string) => t.includes('Noël'))).toBe(false)
+    // Date de début à venir : même chose. Passée, l'affiche est publiée.
+    expect(titres([{ ...NOEL, debut: '2026-12-01' }]).some((t: string) => t.includes('Noël'))).toBe(false)
+    // Publiée (case décochée) : l'affiche à la main couvre l'événement comme avant.
+    expect(titres([{ ...NOEL, brouillon: false }]).some((t: string) => t.includes('Noël'))).toBe(false)
+    // Un brouillon d'un autre événement ne retient rien.
+    expect(titres([{ ...LIBRAIRIE, brouillon: true }])).toEqual(sansAffiche)
   })
 
   test('les affiches par défaut existent dans public/ et ont un texte alternatif', () => {
