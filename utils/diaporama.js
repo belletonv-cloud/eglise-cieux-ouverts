@@ -34,9 +34,24 @@ export function estPerimee(slide, aujourdhui) {
   return fin < aujourdhui
 }
 
-export function slidesAffichees(slides, aujourdhui) {
+// Une diapositive n'est pas encore publiée si elle est cochée « brouillon »
+// ou si sa date de début n'est pas arrivée. Elle reste dans la liste du bloc
+// et l'admin la voit (étiquetée), mais aucun visiteur.
+export function estAVenir(slide, aujourdhui) {
+  const debut = String(slide?.debut || '').trim()
+  return FORMAT_JOUR.test(debut) && debut > aujourdhui
+}
+
+export function estNonPubliee(slide, aujourdhui) {
+  return !!slide?.brouillon || estAVenir(slide, aujourdhui)
+}
+
+// `avecNonPubliees` : aperçu de l'admin, qui montre aussi les brouillons et
+// les affiches programmées pour pouvoir les vérifier avant leur sortie.
+export function slidesAffichees(slides, aujourdhui, { avecNonPubliees = false } = {}) {
   return (Array.isArray(slides) ? slides : []).filter(
-    (s) => s && String(s.image || '').trim() && !estPerimee(s, aujourdhui),
+    (s) => s && String(s.image || '').trim() && !estPerimee(s, aujourdhui)
+      && (avecNonPubliees || !estNonPubliee(s, aujourdhui)),
   )
 }
 
