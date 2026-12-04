@@ -471,7 +471,7 @@ if (typeof window !== "undefined" && import.meta.client) {
             // cours. Les éléments STATIQUES (non en positionnement) doivent
             // au contraire sélectionner normalement leur bloc — c'est ce qui
             // ouvre la sidebar et les identifie, comme un champ fixe de bloc.
-            if (target.closest && (target.closest(".drag-handle") || target.closest(".bee-el-drag") || target.closest(".bee-validate-btn"))) return;
+            if (target.closest && (target.closest(".drag-handle") || target.closest(".bee-el-drag") || target.closest(".bee-validate-btn") || target.closest(".dia-telecharger, .dia-fleche, .dia-mini, .dia-point"))) return;
             const wrapper = target.closest && target.closest(".block-wrapper");
             if (wrapper) {
                 const bid = wrapper.getAttribute("data-block-id");
@@ -519,7 +519,7 @@ if (typeof window !== "undefined" && import.meta.client) {
             if (!target) return;
             // Idem docClickHandler : la poignée de drag et l'élément
             // additionnel en cours de positionnement ne sélectionnent pas le bloc
-            if (target.closest && (target.closest(".drag-handle") || target.closest(".bee-el-drag") || target.closest(".bee-validate-btn"))) return;
+            if (target.closest && (target.closest(".drag-handle") || target.closest(".bee-el-drag") || target.closest(".bee-validate-btn") || target.closest(".dia-telecharger, .dia-fleche, .dia-mini, .dia-point"))) return;
             const wrapper = target.closest && target.closest(".block-wrapper");
             if (wrapper) {
                 const bid = wrapper.getAttribute("data-block-id");
